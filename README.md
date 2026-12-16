@@ -1,0 +1,94 @@
+# SV2 Cover Studio
+
+**简体中文** · [English](README.en.md) · [许可与致谢](THIRD_PARTY.md) · [代理操作约定](AGENTS.md)
+
+把一首歌从本地音频整理成可编辑的 **Synthesizer V Studio 2 Pro** 工程，再用歌姬干声和伴奏混音。每次制作都保留中间文件，方便回听、换歌手和比较不同唱法。
+
+**首个公开版本 · Windows x64 实测 · 日语优先**<br>
+已用 HALO AI 2 完成过一首日语歌曲的分离、校词、调教、重唱和混音。通用命令能完成音频准备、指定模型分离和基础混音。音符提取、选声库、保存和渲染仍需操作 SV2。V9 是单曲实验，暂未提供通用一键翻唱。
+
+```text
+音频 + 可选 LRC → 准备分轨 → SV2 Voice-to-MIDI → 校词与调教 → 从零点导出人声 → 混音 → 验收
+```
+
+## 选择你的工作方式
+
+| 使用者 | 怎么开始 | 编辑器由谁操作 |
+| --- | --- | --- |
+| **Codex** | 在仓库根目录打开项目，读 [AGENTS.md](AGENTS.md)，按下文检查环境。可选配项目级 MCP | 有 Computer Use 权限时可协助导入、保存和渲染。没有时按第三行交接 |
+| **支持 Computer Use 的其他 Agent** | 使用同一套 CLI 和 JSON。按客户端要求配置 MCP，或使用 `node bridge.mjs` | 代理按实际窗口操作，写入前核对工程名，另存新版本 |
+| **无 Computer Use 的 Agent 或纯终端用户** | CLI 准备音频并返回任务目录。MCP 可选，能连接时可读写部分工程数据 | 人工完成下文 3 个编辑器步骤，然后把导出的 WAV 路径交回 |
+
+可直接给 Codex 的任务示例：
+
+> 先读 README.md 和 AGENTS.md，运行 doctor。检查 work/demo/00_original 的歌曲和歌词，优先复用已有分轨。保存 job 路径，遇到需要 SV2 的步骤时说明当前工程、输入文件和下一步。不要覆盖工程、上传素材或自动发布。
+
+核心脚本不需要 Codex 账号、模型 API 或云端服务。使用外部代理时，请自行确认其文件和音频访问设置。
+
+## 第一次运行
+
+在仓库根目录执行。准备 Python 3.10+、带 libmp3lame 的 FFmpeg，加入 PATH 或将 `FFMPEG` 指向可执行文件。编辑和合成需要自行安装、授权 SV2 Pro 和声库。
+
+```powershell
+python cover.py doctor
+python smoke.py
+```
+
+`ffmpeg` 应返回路径。`separator: null` 指可选的外部 CLI 缺失，不影响内置 MDX 流程。冒烟测试使用合成测试音，只检查文件和混音流程。
+
+把自己有权使用的音频放进 `work/demo/00_original/`，歌词可放在同目录。以下两条路线**任选一条**。每次 `prepare` 都会新建版本。命令最后一行是 JSON，后续请把 `work/demo/v001` 换成实际返回的 `job`。
+
+### A · 已有从同一零点开始的两条分轨
+
+```powershell
+python cover.py prepare work/demo/00_original/song.mp3 --vocal work/demo/00_original/vocal.wav --backing work/demo/00_original/backing.wav
+```
+
+### B · 只有完整歌曲
+
+在独立环境安装 [分离依赖](requirements-mdx.txt)。从 [UVR 模型发布页](https://github.com/TRvlvr/model_repo/releases/tag/all_public_uvr_models) 自行核对使用条件并取得 `UVR-MDX-NET-Inst_HQ_3.onnx`，放在 `models/`。脚本会核对 SHA-256。权重不随仓库分发。
+
+```powershell
+python -m pip install --target .local/pkgs -r requirements-mdx.txt
+python cover.py doctor
+python cover.py prepare work/demo/00_original/song.mp3
+python cover.py separate work/demo/v001
+```
+
+确认 `mdx_runtime` 和 `hq3_model` 均为 true。`converted` 仅完成转码。`sv2` 表示分轨已就绪。检查 `02_stems/` 中的伴奏和参考人声，后者可能含和声及分离残留。
+
+### 编辑器交接与混音
+
+1. 从零点导入 `02_stems/reference.wav` 和 `02_stems/backing.wav`。选歌手与语言，对参考人声使用 [Voice-to-MIDI](https://sv2.docs.dreamtonics.com/en/voice-to-midi)。
+2. 校对音符、歌词、促音和延音，另存到 `04_sv2/`。需要日语校词或 MCP 时见[进阶说明](WORKFLOW.md)。
+3. 静音参考人声和伴奏，只[导出](https://sv2.docs.dreamtonics.com/en/render)歌姬独唱，保留开头静音，从工程零点写入 `05_render/lead.wav`。
+
+```powershell
+python cover.py mix work/demo/v001 work/demo/v001/05_render/lead.wav --gain -2
+```
+
+`--gain` 为歌姬音量调整值，单位 dB。结果在 `06_mix/mix-*/`，含 WAV、FLAC、MP3。检查起唱、尾音、咬字、音量跳变和原唱残留。仅在验收后复制到 `07_final/`。
+
+## 私人素材与版本
+
+```text
+work/demo/
+  00_original/           只读原曲、LRC、已有分轨
+  v001/
+    job.json             当前阶段与路径
+    01_audio/            统一格式音频
+    02_stems/            参考人声与伴奏
+    03_analysis/         音高、校词、MIDI、乐句配置
+    04_sv2/              工程快照与逐曲参数
+    05_render/           从零点导出的分轨
+    06_mix/              各版本试听稿
+    07_final/            已验收成品
+```
+
+目录按需创建。外部输入会进入 `work/_runs/`。迁移时保留完整任务目录并重新检查素材链接。
+
+## 参与开发
+
+欢迎 fork。优先改进跨歌曲乐句识别、多语言发音和声库配置。提交前运行 `python smoke.py`、`git status --short` 和 `git diff --cached --name-only`。不要提交歌曲、歌词、声库、工程、模型、个人配置或凭据。
+
+原创代码采用 [MIT](LICENSE)。请阅读[第三方许可与致谢](THIRD_PARTY.md)。本项目由社区独立开发，与 Dreamtonics 无官方隶属关系。
