@@ -96,3 +96,7 @@ work/demo/
 ## 换电脑继续制作
 
 从 [Codex 新机指南](docs/agents/QUICKSTART.md) 开始。仓库提供制作、调教、复核三个项目技能。用 [handoff.py](docs/agents/HANDOFF.md) 保存本地进度，跨设备时自行迁移私人歌曲目录。
+
+## Extra · 封面
+
+需要封面时调用 [$sv2-artwork](.agents/skills/sv2-artwork/SKILL.md)。[操作说明](extra/artwork/README.md)包含内嵌封面提取、官方立绘检索、角色核对与多版生成。联网检索和绘图由代理或用户完成，音频流程不受影响。

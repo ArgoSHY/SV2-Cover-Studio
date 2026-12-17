@@ -28,14 +28,14 @@ def snapshot(job, **updates):
         if value == "-":
             state.pop(key, None)
             continue
-        if key in ("project", "preferred", "approved"):
+        if key in ("project", "preferred", "artwork", "approved"):
             p = (root / value).resolve(strict=True)
             if not p.is_relative_to(root) or not p.is_file():
                 raise ValueError("Selected file must belong to this job")
             value = p.relative_to(root).as_posix()
         state[key] = value
     inventory = {}
-    for folder in ("02_stems", "03_analysis", "04_sv2", "05_render", "06_mix", "07_final"):
+    for folder in ("02_stems", "03_analysis", "04_sv2", "05_render", "06_mix", "07_final", "08_artwork"):
         base = root / folder
         if base.is_dir() and not base.is_symlink():
             inventory[folder] = sorted(p.relative_to(root).as_posix()
@@ -51,7 +51,7 @@ def snapshot(job, **updates):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("job", type=Path)
-    for key in ("project", "preferred", "approved", "verified", "pending", "next"):
+    for key in ("project", "preferred", "artwork", "approved", "verified", "pending", "next"):
         parser.add_argument("--" + key, help="Use - to clear a previous value")
     args = vars(parser.parse_args())
     print(json.dumps({"handoff": str(snapshot(args.pop("job"), **args))}))

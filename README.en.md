@@ -98,3 +98,7 @@ Original code is available under [MIT](LICENSE). See [third-party terms and ackn
 ## Continuing on another computer
 
 Start with [agent onboarding](docs/agents/QUICKSTART.md) (Chinese). The repository includes cover, tuning and review skills. Run [handoff.py](docs/agents/HANDOFF.md) to record progress locally. Transfer private song folders separately.
+
+## Extra · Cover artwork
+
+Use [$sv2-artwork](.agents/skills/sv2-artwork/SKILL.md) on request. The [offline helper](extra/artwork/README.md) extracts embedded artwork and prepares a brief. Search and image generation require a capable agent or manual tools.

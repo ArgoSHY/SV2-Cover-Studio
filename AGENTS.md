@@ -18,3 +18,5 @@
 - 版本比较用 [$sv2-review](.agents/skills/sv2-review/SKILL.md)，参见[混音](docs/agents/MIXING.md)和[排错](docs/agents/TROUBLESHOOTING.md)。
 
 未发现技能时直接读链接。V9 Soft 是审美参考，私人素材不会随 Git 迁移。
+
+仅在用户要求制作封面时调用 [$sv2-artwork](.agents/skills/sv2-artwork/SKILL.md)，遵循 [Extra](extra/artwork/README.md)。交接可用 --artwork 存储偏好封面的相对路径。

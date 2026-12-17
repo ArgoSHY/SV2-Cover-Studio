@@ -1,0 +1,3 @@
+interface:
+  display_name: "SV2 封面制作"
+  short_description: "提取歌曲封面，检索官方立绘并对照角色特征生成多个封面候选"
