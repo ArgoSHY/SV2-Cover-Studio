@@ -92,3 +92,7 @@ work/demo/
 欢迎 fork。优先改进跨歌曲乐句识别、多语言发音和声库配置。提交前运行 `python smoke.py`、`git status --short` 和 `git diff --cached --name-only`。不要提交歌曲、歌词、声库、工程、模型、个人配置或凭据。
 
 原创代码采用 [MIT](LICENSE)。请阅读[第三方许可与致谢](THIRD_PARTY.md)。本项目由社区独立开发，与 Dreamtonics 无官方隶属关系。
+
+## 换电脑继续制作
+
+从 [Codex 新机指南](docs/agents/QUICKSTART.md) 开始。仓库提供制作、调教、复核三个项目技能。用 [handoff.py](docs/agents/HANDOFF.md) 保存本地进度，跨设备时自行迁移私人歌曲目录。

@@ -94,3 +94,7 @@ Create folders as needed. External inputs use `work/_runs/`. Move the whole job 
 Forks are welcome. Useful contributions include song-independent phrasing, multilingual pronunciation and voice profiles. Run `python smoke.py`, `git status --short` and `git diff --cached --name-only` before committing. Keep songs, lyrics, voice databases, projects, weights, personal settings and credentials out of Git.
 
 Original code is available under [MIT](LICENSE). See [third-party terms and acknowledgements](THIRD_PARTY.md). This independent community project is unaffiliated with Dreamtonics.
+
+## Continuing on another computer
+
+Start with [agent onboarding](docs/agents/QUICKSTART.md) (Chinese). The repository includes cover, tuning and review skills. Run [handoff.py](docs/agents/HANDOFF.md) to record progress locally. Transfer private song folders separately.

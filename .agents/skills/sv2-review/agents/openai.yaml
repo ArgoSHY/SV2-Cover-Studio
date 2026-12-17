@@ -1,0 +1,3 @@
+interface:
+  display_name: "SV2 试听复核"
+  short_description: "对照 SV2 干声与混音，定位音量跳变、咬字与换气问题。"

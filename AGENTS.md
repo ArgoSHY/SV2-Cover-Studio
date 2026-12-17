@@ -8,3 +8,13 @@
 4. 仅使用从工程零点导出的歌姬独唱作为 mix 的第二参数。严禁把原唱当成歌姬成品。检查工程可重新打开、伴奏路径、起唱对齐、尾音、错字和原唱残留。报告实际验证范围和文件路径。
 5. 修改后运行 python smoke.py 和 git status --short。提交前检查暂存清单，避免个人路径和素材。不得将合成测试或模拟执行当成真实演唱。
 6. 按 README 的本地歌曲目录执行，优先使用 work/<歌名>/00_original 内的素材。先确认已有版本和 job.json，按需创建各阶段目录，不把未验收混音放入 07_final。
+
+## 新机与会话交接
+
+新电脑先读 [快速启动](docs/agents/QUICKSTART.md)。继续已有任务时先读对应 job 下按文件名排序最后一份 handoff-*.json，核对文件是否存在。没有记录就根据实际目录恢复，不猜验收状态。完成制作阶段或暂停前，按[交接说明](docs/agents/HANDOFF.md)运行 handoff.py，记录验证范围、偏好、未解决事项与下一步。仅文档开发无需创建歌曲任务。
+
+- 制作与接手用 [$sv2-cover](.agents/skills/sv2-cover/SKILL.md)，参见[制作流程](docs/agents/PIPELINE.md)和 [MCP](docs/agents/MCP.md)。
+- 歌声自然度用 [$sv2-tuning](.agents/skills/sv2-tuning/SKILL.md)，参见[调教](docs/agents/TUNING.md)和[呼吸](docs/agents/BREATHING.md)。
+- 版本比较用 [$sv2-review](.agents/skills/sv2-review/SKILL.md)，参见[混音](docs/agents/MIXING.md)和[排错](docs/agents/TROUBLESHOOTING.md)。
+
+未发现技能时直接读链接。V9 Soft 是审美参考，私人素材不会随 Git 迁移。
