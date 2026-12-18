@@ -11,5 +11,6 @@ description: 接手歌曲、准备分轨、完成 SV2 编辑器交接和本地�
 
 - [QUICKSTART](../../../docs/agents/QUICKSTART.md)
 - [PIPELINE](../../../docs/agents/PIPELINE.md)
+- [基础校正后选唱，再精调；局部补救后连续复听前后句](../../../docs/agents/TUNING.md)
 - [MCP](../../../docs/agents/MCP.md)
 - [HANDOFF](../../../docs/agents/HANDOFF.md)

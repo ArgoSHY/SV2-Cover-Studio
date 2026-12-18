@@ -8,7 +8,7 @@
 已用 HALO AI 2 完成过一首日语歌曲的分离、校词、调教、重唱和混音。通用命令能完成音频准备、指定模型分离和基础混音。音符提取、选声库、保存和渲染仍需操作 SV2。V9 是单曲实验，暂未提供通用一键翻唱。
 
 ```text
-音频 + 可选 LRC → 准备分轨 → SV2 Voice-to-MIDI → 校词与调教 → 从零点导出人声 → 混音 → 验收
+音频 + 可选 LRC → 准备分轨 → SV2 Voice-to-MIDI → 校词与基础校正 → 选唱 → 精调 → 从零点导出人声 → 混音 → 验收
 ```
 
 ## 选择你的工作方式
@@ -58,6 +58,8 @@ python cover.py separate work/demo/v001
 确认 `mdx_runtime` 和 `hq3_model` 均为 true。`converted` 仅完成转码。`sv2` 表示分轨已就绪。检查 `02_stems/` 中的伴奏和参考人声，后者可能含和声及分离残留。
 
 ### 编辑器交接与混音
+
+基础校正后按[选唱与精调流程](docs/agents/TUNING.md)比较原唱法和按需生成的 AI 重唱，保存选定版本再精调。精调后仅针对具体问题局部重唱，重新导出并连听前句、目标句和后句，确认整段唱感连贯再采用。
 
 1. 从零点导入 `02_stems/reference.wav` 和 `02_stems/backing.wav`。选歌手与语言，对参考人声使用 [Voice-to-MIDI](https://sv2.docs.dreamtonics.com/en/voice-to-midi)。
 2. 保存识别快照。对照同版本歌词文件或原曲歌词逐句纠错，核实原唱中的重复和尾声，再校对音符、读音与延音，另存到 `04_sv2/`。见[校词流程](docs/agents/PIPELINE.md)、[英文调教](docs/agents/ENGLISH.md)和[日语校词与 MCP](docs/WORKFLOW.md)。

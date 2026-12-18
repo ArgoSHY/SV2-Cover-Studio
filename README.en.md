@@ -8,7 +8,7 @@ Prepare audio for **Synthesizer V Studio 2 Pro**, edit a vocal performance, then
 One Japanese cover with HALO AI 2 has gone through separation, lyric review, tuning, retakes and mixing. The reusable CLI handles preparation, one supported separation model and basic mixing. Note extraction, singer selection, saving and rendering still require the editor. The V9 experiments depend on a specific song and are not a general automatic cover generator.
 
 ```text
-Audio + optional LRC → stems → SV2 Voice-to-MIDI → lyrics and tuning → solo WAV from zero → mix → review
+Audio + optional LRC → stems → SV2 Voice-to-MIDI → lyric and score corrections → take selection → fine tuning → solo WAV from zero → mix → review
 ```
 
 ## Choose how to work
@@ -62,7 +62,7 @@ Both `mdx_runtime` and `hq3_model` should be true. `converted` means transcoding
 ### Editor handoff and mix
 
 1. Import `02_stems/reference.wav` and `02_stems/backing.wav` from time zero. Select a singer and language. Use [Voice-to-MIDI](https://sv2.docs.dreamtonics.com/en/voice-to-midi) on the reference.
-2. Save the raw transcription. Compare each line with the lyric file or published lyrics for the same recording. Correct recognition errors and check repeats and wordless endings against the vocal before tuning. Save a separate project under `04_sv2/`. See [advanced workflow](docs/WORKFLOW.md) for Japanese review and MCP.
+2. Save the raw transcription. Compare each line with the lyric file or published lyrics for the same recording. Check repeats and wordless endings against the vocal. Correct pronunciation, pitch and rhythm, then compare the original take with any AI retakes. Save the selected project under `04_sv2/` and export a solo reference before fine tuning. For later local fixes, render again and listen through the preceding, edited and following phrases with and without backing before accepting the change. See [advanced workflow](docs/WORKFLOW.md) for Japanese review and MCP.
 3. Mute the reference and backing. [Render](https://sv2.docs.dreamtonics.com/en/render) only the synthesized solo from project zero, including leading silence, to `05_render/lead.wav`.
 
 ```sh
