@@ -1,6 +1,6 @@
 # 第三方许可与致谢 · Third-party licenses and credits
 
-感谢以下开发者、维护者和创作者。仓库仅发布本项目源代码、配置示例与文档。我们的 [MIT 许可](LICENSE) 只覆盖原创部分。第三方软件、词典、模型、声库、歌曲、歌词及录音各自受其原有条款约束。
+感谢以下开发者、维护者和创作者。仓库仅发布本项目源代码、配置示例与文档。我们的 [MIT 许可](../LICENSE) 只覆盖原创部分。第三方软件、词典、模型、声库、歌曲、歌词及录音各自受其原有条款约束。
 
 Thank you to the maintainers and creators below. This source-only snapshot includes no third-party runtimes, packages, model weights, dictionaries, recordings or voice databases. MIT covers this project's original material only. Check the actual release, bundled notices and media rights before redistribution.
 
@@ -21,7 +21,7 @@ Thank you to the maintainers and creators below. This source-only snapshot inclu
 
 ### 间接依赖 · Dependency notes
 
-[MDX pins](requirements-mdx.txt) and [Japanese pins](requirements-ja.txt) record the local setup. NumPy 2.2.6 and ONNX Runtime 1.22.1 were used on Windows x64. For the Python dependency set, the following labels reflect the installed package metadata.
+[MDX pins](../requirements/requirements-mdx.txt) and [Japanese pins](../requirements/requirements-ja.txt) record the local setup. NumPy 2.2.6 and ONNX Runtime 1.22.1 were used on Windows x64. For the Python dependency set, the following labels reflect the installed package metadata.
 
 - MIT — [coloredlogs](https://pypi.org/project/coloredlogs/), [humanfriendly](https://pypi.org/project/humanfriendly/).
 - Apache-2.0 — [FlatBuffers](https://github.com/google/flatbuffers).

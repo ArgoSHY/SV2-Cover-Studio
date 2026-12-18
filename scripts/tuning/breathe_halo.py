@@ -1,6 +1,6 @@
 import sys,json,uuid,copy
 from pathlib import Path
-sys.path.insert(0,str(Path(__file__).resolve().parent/'.local/pkgs'))
+sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'.local/pkgs'))
 import numpy as np
 U=1411200000
 def uid():return str(uuid.uuid4())

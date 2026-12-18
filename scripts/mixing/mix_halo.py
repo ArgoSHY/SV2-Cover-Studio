@@ -1,7 +1,7 @@
 """Mix the three separately rendered HALO stems, using only the backing as music."""
 from pathlib import Path
 import os,sys,subprocess
-sys.path.insert(0,str(Path(__file__).resolve().parent/'.local/pkgs'))
+sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'.local/pkgs'))
 import numpy as np
 
 F=48000

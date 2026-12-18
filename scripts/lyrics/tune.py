@@ -1,6 +1,6 @@
 import sys, wave, json, uuid, re, copy, csv
 from pathlib import Path
-sys.path.insert(0,str(Path(__file__).resolve().parent/'.local/pkgs'))
+sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'.local/pkgs'))
 import numpy as np
 
 def analyze(job):

@@ -1,7 +1,7 @@
 """Compare zero-aligned lead exports on identical reliable frames."""
 import sys,json,subprocess,os
 from pathlib import Path
-sys.path.insert(0,str(Path(__file__).resolve().parent/'.local/pkgs'))
+sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'.local/pkgs'))
 import numpy as np
 
 def read(path):

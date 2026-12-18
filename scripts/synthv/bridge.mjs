@@ -1,8 +1,8 @@
-import {Client} from './.local/synthv-agent-bridge-main/node_modules/@modelcontextprotocol/sdk/dist/esm/client/index.js'
-import {StdioClientTransport} from './.local/synthv-agent-bridge-main/node_modules/@modelcontextprotocol/sdk/dist/esm/client/stdio.js'
+import {Client} from '../../.local/synthv-agent-bridge-main/node_modules/@modelcontextprotocol/sdk/dist/esm/client/index.js'
+import {StdioClientTransport} from '../../.local/synthv-agent-bridge-main/node_modules/@modelcontextprotocol/sdk/dist/esm/client/stdio.js'
 import {fileURLToPath} from 'node:url'
 import {readFileSync} from 'node:fs'
-const cli=fileURLToPath(new URL('./.local/synthv-agent-bridge-main/dist/src/cli.js',import.meta.url))
+const cli=fileURLToPath(new URL('../../.local/synthv-agent-bridge-main/dist/src/cli.js',import.meta.url))
 const client=new Client({name:'sv2-cover',version:'0.1.0'})
 try {
  await client.connect(new StdioClientTransport({command:process.execPath,args:[cli]}))

@@ -1,6 +1,6 @@
 # SV2 Cover Studio
 
-[简体中文](README.md) · **English** · [Credits and licenses](THIRD_PARTY.md) · [Advanced workflow](WORKFLOW.md)
+[简体中文](README.md) · **English** · [Credits and licenses](docs/THIRD_PARTY.md) · [Advanced workflow](docs/WORKFLOW.md)
 
 Prepare audio for **Synthesizer V Studio 2 Pro**, edit a vocal performance, then mix a zero-aligned vocal render with the backing track. Keep every intermediate file so you can compare takes or change singers later.
 
@@ -16,7 +16,7 @@ Audio + optional LRC → stems → SV2 Voice-to-MIDI → lyrics and tuning → s
 | Environment | Start here | Who operates SV2? |
 | --- | --- | --- |
 | **Codex** | Open the project root. Read [AGENTS.md](AGENTS.md), run the checks below and optionally enable the project MCP server. | Codex can assist with import, saving and export when desktop control is available. Otherwise use the third row. |
-| **Other agents with Computer Use** | Use the same CLI and JSON output. Configure MCP for your client or use `node bridge.mjs`. | The agent checks the active project before editing and saves each revision separately. |
+| **Other agents with Computer Use** | Use the same CLI and JSON output. Configure MCP for your client or use `node scripts/synthv/bridge.mjs`. | The agent checks the active project before editing and saves each revision separately. |
 | **Agents without Computer Use or terminal users** | Prepare the audio locally. MCP optionally reads and edits supported project data. | A person completes the three editor steps below and returns the exported WAV path. |
 
 Suggested first prompt for Codex:
@@ -31,7 +31,7 @@ Run from the repository root. Use Python 3.10+ and FFmpeg with libmp3lame. Add F
 
 ```sh
 python cover.py doctor
-python smoke.py
+python tests/smoke.py
 ```
 
 Check that `ffmpeg` is a path. `separator: null` means the optional external CLI is missing. It does not block the built-in MDX route. The smoke test uses generated tones to check file handling and mixing.
@@ -48,10 +48,10 @@ Both stems must start at the same zero and match the source length within 100 ms
 
 ### B · You have the full song only
 
-Use an isolated environment for the [MDX dependencies](requirements-mdx.txt). Review the terms at the [UVR model release](https://github.com/TRvlvr/model_repo/releases/tag/all_public_uvr_models) and obtain `UVR-MDX-NET-Inst_HQ_3.onnx` separately. Place it in `models/`. The script checks its SHA-256.
+Use an isolated environment for the [MDX dependencies](requirements/requirements-mdx.txt). Review the terms at the [UVR model release](https://github.com/TRvlvr/model_repo/releases/tag/all_public_uvr_models) and obtain `UVR-MDX-NET-Inst_HQ_3.onnx` separately. Place it in `models/`. The script checks its SHA-256.
 
 ```sh
-python -m pip install --target .local/pkgs -r requirements-mdx.txt
+python -m pip install --target .local/pkgs -r requirements/requirements-mdx.txt
 python cover.py doctor
 python cover.py prepare work/demo/00_original/song.mp3
 python cover.py separate work/demo/v001
@@ -62,7 +62,7 @@ Both `mdx_runtime` and `hq3_model` should be true. `converted` means transcoding
 ### Editor handoff and mix
 
 1. Import `02_stems/reference.wav` and `02_stems/backing.wav` from time zero. Select a singer and language. Use [Voice-to-MIDI](https://sv2.docs.dreamtonics.com/en/voice-to-midi) on the reference.
-2. Check notes, lyrics, consonants and held vowels. Save a new project under `04_sv2/`. See [advanced workflow](WORKFLOW.md) for optional Japanese review and MCP.
+2. Save the raw transcription. Compare each line with the lyric file or published lyrics for the same recording. Correct recognition errors and check repeats and wordless endings against the vocal before tuning. Save a separate project under `04_sv2/`. See [advanced workflow](docs/WORKFLOW.md) for Japanese review and MCP.
 3. Mute the reference and backing. [Render](https://sv2.docs.dreamtonics.com/en/render) only the synthesized solo from project zero, including leading silence, to `05_render/lead.wav`.
 
 ```sh
@@ -89,16 +89,24 @@ work/demo/
 
 Create folders as needed. External inputs use `work/_runs/`. Move the whole job together and check linked audio paths after moving it.
 
+## Repository layout
+
+Run `cover.py` from the root. [scripts](scripts/) groups separation, analysis, lyrics, SynthV integration, tuning and mixing by task. See [docs](docs/), [dependencies](requirements/), [tests](tests/) and [extras](extra/).
+
 ## Contributing
 
-Forks are welcome. Useful contributions include song-independent phrasing, multilingual pronunciation and voice profiles. Run `python smoke.py`, `git status --short` and `git diff --cached --name-only` before committing. Keep songs, lyrics, voice databases, projects, weights, personal settings and credentials out of Git.
+Forks are welcome. Useful contributions include song-independent phrasing, multilingual pronunciation and voice profiles. Run `python tests/smoke.py`, `git status --short` and `git diff --cached --name-only` before committing. Keep songs, lyrics, voice databases, projects, weights, personal settings and credentials out of Git.
 
-Original code is available under [MIT](LICENSE). See [third-party terms and acknowledgements](THIRD_PARTY.md). This independent community project is unaffiliated with Dreamtonics.
+Original code is available under [MIT](LICENSE). See [third-party terms and acknowledgements](docs/THIRD_PARTY.md). This independent community project is unaffiliated with Dreamtonics.
 
 ## Continuing on another computer
 
-Start with [agent onboarding](docs/agents/QUICKSTART.md) (Chinese). The repository includes cover, tuning and review skills. Run [handoff.py](docs/agents/HANDOFF.md) to record progress locally. Transfer private song folders separately.
+Start with [agent onboarding](docs/agents/QUICKSTART.md) (Chinese). The repository includes cover, tuning and review skills. Run [scripts/handoff.py](docs/agents/HANDOFF.md) to record progress locally. Transfer private song folders separately.
 
 ## Extra · Cover artwork
 
 Use [$sv2-artwork](.agents/skills/sv2-artwork/SKILL.md) on request. The [offline helper](extra/artwork/README.md) extracts embedded artwork and prepares a brief. Search and image generation require a capable agent or manual tools.
+
+## Local intake and release copies
+
+Run `python cover.py archive` to move root audio and matching lyrics into `work/<title>/00_original/` after byte verification. Preparing a root song also archives that song. Use matching stems such as `Artist - Title.mp3` and `Artist - Title.lrc`. Recording an approved master under `07_final/` via handoff copies matching formats and the selected cover to the song folder. Run `python cover.py release work/demo/v001` to restore copies from the latest approval. Conflicts stop without overwriting. Nothing is uploaded.

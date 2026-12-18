@@ -6,9 +6,9 @@ param(
 $ErrorActionPreference = 'Stop'
 $file = Get-Item -LiteralPath $Song
 if ($file.PSIsContainer -or !$file.Length) { throw 'Expected a nonempty audio file.' }
-$job = Join-Path $PSScriptRoot ('work/' + [guid]::NewGuid().ToString('N'))
+$job = Join-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) ('work/' + [guid]::NewGuid().ToString('N'))
 $stems = Join-Path $job 'stems'
-$cache = Join-Path $PSScriptRoot 'models'
+$cache = Join-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) 'models'
 $options = @($file.FullName,'--output_dir',$stems,'--model_file_dir',$cache)
 if ($Model) { $options += @('--model_filename',$Model) }
 if ($Plan) { return (@('audio-separator') + $options | ConvertTo-Json) }

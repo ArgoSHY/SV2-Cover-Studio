@@ -3,7 +3,7 @@ from pathlib import Path
 import subprocess,json,sys
 
 def query(action,**args):
-    raw=subprocess.check_output(['node','bridge.mjs','sv_query','-'],input=json.dumps(dict(action=action,args=args,dense='never')).encode())
+    raw=subprocess.check_output(['node',str(Path(__file__).with_name('bridge.mjs')),'sv_query','-'],input=json.dumps(dict(action=action,args=args,dense='never')).encode())
     return json.loads(raw.decode().splitlines()[-1])
 
 def capture(job):

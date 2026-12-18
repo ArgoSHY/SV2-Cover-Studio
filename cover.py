@@ -1,6 +1,8 @@
 """Local SV2 handoff CLI. Python 3.10+, FFmpeg."""
 import argparse, json, os, shutil, subprocess, sys, uuid, wave
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent / 'scripts'))
+from library import intake, release
 
 ROOT = Path(__file__).resolve().parent
 FF = os.getenv("FFMPEG") or shutil.which("ffmpeg")
@@ -24,6 +26,9 @@ def prepare(a):
     if bool(a.vocal) != bool(a.backing):
         raise ValueError("Supply both --vocal and --backing")
     folder = Path(a.song).resolve().parent
+    if folder == ROOT:
+        a.song = intake(ROOT, Path(a.song).absolute())[0]
+        folder = Path(a.song).parent
     work = (ROOT / "work").resolve()
     if folder.name == "00_original" and folder.parent.parent == work:
         base = folder.parent
@@ -89,13 +94,17 @@ def doctor(a):
                 mdx_runtime=ready, hq3_model=(ROOT / "models/UVR-MDX-NET-Inst_HQ_3.onnx").is_file())
 
 def separate(a):
-    run(sys.executable, ROOT / "mdx.py", a.job)
+    run(sys.executable, ROOT / "scripts/separation/mdx.py", a.job)
     return json.loads((a.job / "job.json").read_text())
 
 def main():
     parser = argparse.ArgumentParser()
     commands = parser.add_subparsers(required=True)
     commands.add_parser("doctor").set_defaults(fn=doctor)
+    commands.add_parser("archive").set_defaults(fn=lambda a: dict(originals=intake(ROOT)))
+    r = commands.add_parser("release")
+    r.add_argument("job", type=Path)
+    r.set_defaults(fn=lambda a: dict(files=release(a.job, work=ROOT / "work")))
     d = commands.add_parser("separate")
     d.add_argument("job", type=Path)
     d.set_defaults(fn=separate)

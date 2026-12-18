@@ -8,3 +8,5 @@ description: 对照 SV2 干声与混音，定位音量跳变、咬字与换气�
 - [MIXING](../../../docs/agents/MIXING.md)
 - [TROUBLESHOOTING](../../../docs/agents/TROUBLESHOOTING.md)
 - [HANDOFF](../../../docs/agents/HANDOFF.md)
+
+复核逐句校词依据。对照参考人声检查中段音高、间奏后漏唱和歌词结束后的吟唱。区分已导出版本与只在编辑器中回读过的试验。

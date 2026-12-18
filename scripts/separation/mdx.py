@@ -1,7 +1,7 @@
 """Stereo MDX HQ3, local CPU inference on an existing converted job."""
 import sys, json, hashlib, wave, time
 from pathlib import Path
-root = Path(__file__).resolve().parent
+root = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(root / ".local/pkgs"))
 import numpy as np
 import onnxruntime as ort

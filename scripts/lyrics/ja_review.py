@@ -1,7 +1,7 @@
 """Review a Japanese LRC against a zero-offset SV2 Voice-to-MIDI group at 120 BPM."""
 import json,re,sys,uuid,copy
 from pathlib import Path
-sys.path.insert(0,str(Path(__file__).resolve().parent/'.local/ja'))
+sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'.local/ja'))
 from sudachipy import dictionary
 
 def read(p):

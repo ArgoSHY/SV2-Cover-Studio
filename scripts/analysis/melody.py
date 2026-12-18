@@ -1,7 +1,7 @@
 """Draft monophonic MIDI from the reference vocal, with a 120 BPM time grid."""
 import sys,wave,struct,json
 from pathlib import Path
-sys.path.insert(0,str(Path(__file__).resolve().parent/'.local/pkgs'))
+sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'.local/pkgs'))
 import numpy as np
 
 def vlq(n):

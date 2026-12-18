@@ -3,8 +3,14 @@ import argparse
 import json
 from datetime import datetime, timezone
 from pathlib import Path
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+if __package__:
+    from .library import release
+else:
+    from library import release
 
-WORK = Path(__file__).resolve().parent / "work"
+WORK = Path(__file__).resolve().parents[1] / "work"
 
 
 def snapshot(job, **updates):
@@ -34,6 +40,8 @@ def snapshot(job, **updates):
                 raise ValueError("Selected file must belong to this job")
             value = p.relative_to(root).as_posix()
         state[key] = value
+    if (updates.get("approved") or updates.get("artwork")) and state.get("approved", "").startswith("07_final/"):
+        release(root, state, work=WORK)
     inventory = {}
     for folder in ("02_stems", "03_analysis", "04_sv2", "05_render", "06_mix", "07_final", "08_artwork"):
         base = root / folder

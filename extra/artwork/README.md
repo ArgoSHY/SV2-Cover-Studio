@@ -18,7 +18,7 @@ python extra/artwork/prepare.py work/demo/v001 --audio work/demo/00_original/son
 - 交接示例见下方。--artwork 接受相对 job 的现有文件。记录偏好不等于授权公开。请勿把参考图、私人提示词、封面或歌曲提交 Git。
 
 ```sh
-python handoff.py work/demo/v001 --artwork 08_artwork/session-EXAMPLE/drafts/night.png
+python scripts/handoff.py work/demo/v001 --artwork 08_artwork/session-EXAMPLE/drafts/night.png
 ```
 
 ## English

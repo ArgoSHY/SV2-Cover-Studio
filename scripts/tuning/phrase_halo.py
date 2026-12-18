@@ -1,7 +1,7 @@
 """Apply a local phrase score to a HALO arrangement at 120 bpm."""
 import json, sys, uuid
 from pathlib import Path
-sys.path.insert(0,str(Path(__file__).resolve().parent/'.local/pkgs'))
+sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'.local/pkgs'))
 import numpy as np
 
 def arrange(job, tag):

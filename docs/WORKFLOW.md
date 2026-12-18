@@ -1,6 +1,6 @@
 # 进阶工作流 · Advanced workflow
 
-[中文](README.md) · [English](README.en.md) · [Licenses](THIRD_PARTY.md)
+[中文](../README.md) · [English](../README.en.md) · [Licenses](THIRD_PARTY.md)
 
 ## SynthV Agent Bridge · optional
 
@@ -19,7 +19,7 @@ cd ../..
 Find the actual target via **Scripts → Open Scripts Folder**. Replace the placeholder above. Rescan scripts after installation and start **Start SynthV Agent Bridge**.
 
 ```sh
-node bridge.mjs sv_status "{}"
+node scripts/synthv/bridge.mjs sv_status "{}"
 ```
 
 确认 `connected` 和 `fresh` 均为 true。Codex 可在信任本项目后使用 `.codex/config.toml`。其他客户端从项目根目录启动 `node .local/synthv-agent-bridge-main/dist/src/cli.js`。<br>
@@ -27,8 +27,8 @@ Check that both flags are true. Review the project MCP settings before trusting 
 
 - 先用 `sv_describe` 查看功能，再核对 `get_project_info` 的文件名。写入前使用同一客户端针对目标查询 `writeIntent`。不要跨进程复用上下文。
 - Inspect capabilities with `sv_describe` and verify the filename with `get_project_info`. Query only the intended target with `writeIntent` in the same client before editing. Separate CLI invocations do not share contexts.
-- `prepare_import.py` 只检查导入计划。`write_draft.py` 会写入占位歌词。仅适用于 `melody.py` 生成的同版 JSON/MIDI 和未保存、停止播放、120 BPM 的空白单歌声轨工程。
-- `prepare_import.py` checks the import plan. `write_draft.py` writes placeholder syllables to a blank, stopped, unsaved 120 BPM project with one vocal track. It expects matching JSON and MIDI from `melody.py`. Save manually.
+- `scripts/synthv/prepare_import.py` 只检查导入计划。`scripts/synthv/write_draft.py` 会写入占位歌词。仅适用于 `scripts/analysis/melody.py` 生成的同版 JSON/MIDI 和未保存、停止播放、120 BPM 的空白单歌声轨工程。
+- `scripts/synthv/prepare_import.py` checks the import plan. `scripts/synthv/write_draft.py` writes placeholder syllables to a blank, stopped, unsaved 120 BPM project with one vocal track. It expects matching JSON and MIDI from `scripts/analysis/melody.py`. Save manually.
 
 ## 日语校词 · Japanese review
 
@@ -36,8 +36,8 @@ Check that both flags are true. Review the project MCP settings before trusting 
 Save a native Voice-to-MIDI snapshot first. This experiment assumes 120 BPM, one lead group at zero offset and one timestamp per LRC line.
 
 ```sh
-python -m pip install --target .local/ja -r requirements-ja.txt
-python ja_review.py work/demo/v001/04_sv2/native.svp work/demo/00_original/song.lrc work/demo/v001/04_sv2/reviewed.svp
+python -m pip install --target .local/ja -r requirements/requirements-ja.txt
+python scripts/lyrics/ja_review.py work/demo/v001/04_sv2/native.svp work/demo/00_original/song.lrc work/demo/v001/04_sv2/reviewed.svp
 ```
 
 查看 `03_analysis/ja_review.json`。音符数相同仍可能读错。可在 `03_analysis/ja.json` 指定规则。<br>
@@ -57,14 +57,14 @@ Check `03_analysis/ja_review.json`. Counts alone cannot validate sung readings. 
 
 | Files | Scope |
 | --- | --- |
-| `arrange_halo.py`, `phrase_halo.py` | 分段与表现曲线 · section layout and expression |
-| `capture_halo.py`, `refine_halo.py`, `compare_halo.py` | 音高读取与对照 · pitch sampling, adjustment and comparison |
-| `take_bank.py` | 多版重唱和选唱 · native take variants and comping |
-| `breathe_halo.py`, `air_mix.py` | 独立 br 轨和参考动态 · synthesized breaths and reference envelope |
-| `vocal_ride.py`, `mix_halo.py` | 人声电平与多轨混音 · level riding and stem mixing |
+| `scripts/tuning/arrange_halo.py`, `scripts/tuning/phrase_halo.py` | 分段与表现曲线 · section layout and expression |
+| `scripts/synthv/capture_halo.py`, `scripts/tuning/refine_halo.py`, `scripts/analysis/compare_halo.py` | 音高读取与对照 · pitch sampling, adjustment and comparison |
+| `scripts/tuning/take_bank.py` | 多版重唱和选唱 · native take variants and comping |
+| `scripts/tuning/breathe_halo.py`, `scripts/mixing/air_mix.py` | 独立 br 轨和参考动态 · synthesized breaths and reference envelope |
+| `scripts/mixing/vocal_ride.py`, `scripts/mixing/mix_halo.py` | 人声电平与多轨混音 · level riding and stem mixing |
 
 上述实验包含特定歌曲的时间、轨道布局、版本名及音符编号，依赖未发布的私人 JSON 和工程。请在副本上适配。SVP 直接编辑依赖文件格式，需在编辑器复核。基础混音请用 `cover.py mix`。<br>
 These scripts assume song-specific timing, track layouts, filenames and note indices. Private JSON and projects are excluded. Adapt on copies and verify direct SVP edits in the editor. Use `cover.py mix` for general work.
 
-`separate.ps1` 和 `prepare --model` 是可选的外部 CLI 实验，未纳入核心验证。外部 CLI 可能下载权重。<br>
-The legacy `separate.ps1` and `prepare --model` adapters are outside the tested core. The external CLI may download weights. Review dependencies and model terms before enabling it.
+`scripts/separation/separate.ps1` 和 `prepare --model` 是可选的外部 CLI 实验，未纳入核心验证。外部 CLI 可能下载权重。<br>
+The legacy `scripts/separation/separate.ps1` and `prepare --model` adapters are outside the tested core. The external CLI may download weights. Review dependencies and model terms before enabling it.

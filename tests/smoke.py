@@ -2,7 +2,7 @@ import json, os, subprocess, sys, tempfile
 from pathlib import Path
 
 def cli(*args):
-    return json.loads(subprocess.check_output([sys.executable, "cover.py", *args]))
+    return json.loads(subprocess.check_output([sys.executable, Path(__file__).resolve().parents[1] / "cover.py", *args]))
 
 with tempfile.TemporaryDirectory() as temp:
     files = [Path(temp)/name for name in ("song demo.mp3","v.wav","b.wav")]
