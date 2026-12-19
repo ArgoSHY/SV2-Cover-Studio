@@ -12,5 +12,10 @@ with tempfile.TemporaryDirectory() as temp:
     assert job["stage"] == "sv2"
     out = Path(cli("mix",job["job"],files[1])["output"])
     for ext in ("mp3","flac","wav"):
-        assert (out/("mix."+ext)).stat().st_size > 1000
+        assert (out / f"song demo_{out.name}.{ext}").stat().st_size > 1000
+    assert out.name.startswith("V01_v_")
+    take = cli("mix",job["job"],files[1],"--version","6b","--label","笑声改旋律")
+    assert Path(take["output"]).name == "V06B_笑声改旋律"
+    assert all(Path(p).is_file() for p in take["files"])
+    assert Path(cli("mix",job["job"],files[1])["output"]).name.startswith("V07_")
     print("PASS",out)

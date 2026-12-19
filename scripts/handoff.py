@@ -43,7 +43,7 @@ def snapshot(job, **updates):
     if (updates.get("approved") or updates.get("artwork")) and state.get("approved", "").startswith("07_final/"):
         release(root, state, work=WORK)
     inventory = {}
-    for folder in ("02_stems", "03_analysis", "04_sv2", "05_render", "06_mix", "07_final", "08_artwork"):
+    for folder in ("02_stems", "03_analysis", "04_sv2", "05_render", "05_vocals", "06_mix", "07_final", "08_artwork"):
         base = root / folder
         if base.is_dir() and not base.is_symlink():
             inventory[folder] = sorted(p.relative_to(root).as_posix()

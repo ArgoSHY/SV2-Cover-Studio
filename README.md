@@ -66,16 +66,16 @@ python cover.py separate work/demo/v001
 3. 静音参考人声和伴奏，只[导出](https://sv2.docs.dreamtonics.com/en/render)歌姬独唱，保留开头静音，从工程零点写入 `05_render/lead.wav`。
 
 ```powershell
-python cover.py mix work/demo/v001 work/demo/v001/05_render/lead.wav --gain -2
+python cover.py mix work/demo/v001 work/demo/v001/05_render/lead.wav --gain -2 --version V06B --label 笑声改旋律
 ```
 
-`--gain` 为歌姬音量调整值，单位 dB。结果在 `06_mix/mix-*/`，含 WAV、FLAC、MP3。检查起唱、尾音、咬字、音量跳变和原唱残留。仅在验收后复制到 `07_final/`。
+`--gain` 为歌姬音量调整值，单位 dB。结果如 `06_mix/V06B_笑声改旋律/demo_V06B_笑声改旋律.mp3`，另含同名 WAV、FLAC 和来源记录 mix.json。v001 是任务批次，V06B 是第六轮 B 方案。指定已用版号会报错。兼容旧命令，缺省版号按已有 V 编号递增，缺省描述取干声文件名和增益。正式交付请显式填写两项。检查起唱、尾音、咬字、音量跳变和原唱残留。仅在验收后复制到 `07_final/`。
 
 ## 私人素材与版本
 
 也可把歌曲与同名歌词放在项目根目录。运行 `python cover.py archive` 批量归档，或直接用 `prepare` 指定根目录歌曲自动归档该曲。按“歌手 - 歌名”提取歌名，保留原始文件名，逐字节核对后移入 `work/歌名/00_original/`。歌词支持 LRC、TXT、SRT 和 VTT。
 
-确认完结并[登记验收](docs/agents/HANDOFF.md)后，单曲目录顶层会出现以歌名命名的成品音频和选定封面（若有）。已有验收记录可运行 `python cover.py release work/demo/v001` 补齐。遇到同名不同内容会停止，先另存旧副本再重试。文件仅留在本地。
+确认完结并[登记验收](docs/agents/HANDOFF.md)后，单曲目录顶层会出现以「歌名_版号_改动」命名的成品音频和选定封面（若有）。已有验收记录可运行 `python cover.py release work/demo/v001` 补齐。遇到同名不同内容会停止，先另存旧副本再重试。文件仅留在本地。
 
 ```text
 work/demo/

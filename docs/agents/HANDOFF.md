@@ -17,11 +17,13 @@ python scripts/handoff.py work/demo/v001 --project 04_sv2/native.svp --verified 
 
 ## 完结与本地发布副本
 
-确认完结后，将验收的各格式用相同主文件名放入同一个 07_final 子目录。运行下例，按实际文件替换参数。无封面可省略 --artwork，清空旧选择用 --artwork -。
+确认完结后，将验收的各格式用相同主文件名放入 `07_final` 目录或其同一子目录。运行下例，按实际文件替换参数。无封面可省略 --artwork，清空旧选择用 --artwork -。
 
 ```sh
-python scripts/handoff.py work/demo/v001 --approved 07_final/V1/master.wav --artwork 08_artwork/cover.png
+python scripts/handoff.py work/demo/v001 --approved 07_final/demo_V09_高音修正.flac --artwork 08_artwork/cover.png
 python cover.py release work/demo/v001
 ```
 
 第一条会自动复制同名音频和选定封面到 work/demo/ 顶层，第二条仅供补齐已有验收记录。未指定封面时可自动使用验收目录中唯一图片，多图需指定。仅有 preferred 不触发。若旧版副本冲突，先移走旧副本再重试。
+
+版本化交付示例为 `06_mix/V09_高音修正/demo_V09_高音修正.mp3` 和 `07_final/demo_V09_高音修正.flac`。顶层音频与封面沿用验收文件的「歌名_版号_改动」主名。旧格式仍按歌名发布。交接记录选拼所用的实际干声、轨名、区间、增益与淡化，不以最后一个工程代替整份选拼记录。

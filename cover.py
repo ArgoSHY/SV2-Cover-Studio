@@ -2,7 +2,7 @@
 import argparse, json, os, shutil, subprocess, sys, uuid, wave
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent / 'scripts'))
-from library import intake, release
+from library import intake, release, mix_target
 
 ROOT = Path(__file__).resolve().parent
 FF = os.getenv("FFMPEG") or shutil.which("ffmpeg")
@@ -57,7 +57,9 @@ def prepare(a):
             audio(dest, "-i", src, "-vn")
             if abs(frames(dest)-n) > 4410:
                 raise ValueError("Stem length differs by >100 ms. Check alignment.")
-    result = dict(job=str(job), seconds=n/44100, stage="sv2" if a.vocal else "converted", model=a.model)
+    song = Path(a.song).stem if job.parent.name == "_runs" else job.parent.name
+    result = dict(song=song, job=str(job), seconds=n/44100,
+                  stage="sv2" if a.vocal else "converted", model=a.model)
     (job / "job.json").write_text(json.dumps(result), encoding="utf8")
     return result
 
@@ -72,19 +74,24 @@ def mix(a):
     backing = job / "02_stems" / "backing.wav"
     if not backing.exists():
         backing = job / "backing.wav"  # legacy jobs
-    if json.loads((job / "job.json").read_text())["stage"] != "sv2":
+    meta = json.loads((job / "job.json").read_text(encoding="utf-8-sig"))
+    if meta["stage"] != "sv2":
         raise ValueError("Missing stems")
     frames(backing)
-    out = job / "06_mix" / ("mix-" + uuid.uuid4().hex[:8])
-    out.mkdir(parents=True)
-    master = out / "mix.wav"
+    song = meta.get("song", "Demo") if job.parent.name == "_runs" else job.parent.name
+    label = a.label if a.label is not None else f"{Path(a.render).stem}_人声{a.gain:+g}dB"
+    master = mix_target(job, song, a.version, label)
+    out = master.parent
     graph = (f"[0:a]volume=-4dB[b];[1:a]volume={a.gain}dB[v];"
              "[b][v]amix=inputs=2:duration=longest:normalize=0,alimiter=limit=0.94:level=false:latency=true")
     audio(master, "-i", backing, "-i", a.render, "-filter_complex", graph)
     frames(master)
-    audio(out / "mix.mp3", "-i", master, "-b:a", "320k")
-    audio(out / "mix.flac", "-i", master)
-    return dict(output=str(out))
+    audio(master.with_suffix(".mp3"), "-i", master, "-b:a", "320k")
+    audio(master.with_suffix(".flac"), "-i", master)
+    record = dict(render=os.path.relpath(a.render, job) if Path(a.render).resolve().is_relative_to(job)
+                  else str(Path(a.render).resolve()), gain_db=a.gain, backing_db=-4)
+    (out / "mix.json").write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding="utf8")
+    return dict(output=str(out), files=[str(master.with_suffix(ext)) for ext in (".wav", ".flac", ".mp3")])
 
 def doctor(a):
     import importlib.util
@@ -119,6 +126,8 @@ def main():
     m.add_argument("job", type=Path)
     m.add_argument("render")
     m.add_argument("--gain", type=float, default=0)
+    m.add_argument("--version", help="V08 or V06B, defaults to next available number")
+    m.add_argument("--label", help="Short description of the change")
     m.set_defaults(fn=mix)
     a = parser.parse_args()
     print(json.dumps(a.fn(a)))

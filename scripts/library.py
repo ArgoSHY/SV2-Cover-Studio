@@ -3,6 +3,7 @@ from filecmp import cmp
 from pathlib import Path
 import json
 import shutil
+import re
 
 AUDIO = {".mp3", ".wav", ".flac", ".m4a", ".ogg", ".opus", ".aac", ".wma", ".aif", ".aiff"}
 LYRICS = {".lrc", ".txt", ".srt", ".vtt"}
@@ -65,6 +66,29 @@ def intake(root, song=None):
     return transfer(pairs, move=True)
 
 
+def mix_target(job, song, version, label):
+    """Reserve a sortable mix folder, never overwrite an existing take."""
+    root = job / "06_mix"
+    label = label.strip()
+    for part in (song, label):
+        if not part or re.search(r'[<>:"/\\|?*\x00-\x1f]', part) or part.endswith((".", " ")):
+            raise ValueError(f"Invalid song or mix label: {part!r}")
+    if version is None:
+        numbers = [int(m[1]) for p in root.glob("*") if p.is_dir()
+                   and (m := re.match(r"V(\d+)", p.name, re.I))]
+        version = f"V{max(numbers, default=0)+1}"
+    match = re.fullmatch(r"V?([0-9]+)([A-Z]?)", version.upper())
+    if not match or not int(match[1]):
+        raise ValueError("Expected a positive version such as V08 or V06B")
+    tag = f"V{int(match[1]):02d}{match[2]}"
+    pattern = fr"^V0*{int(match[1])}{match[2]}(?![A-Z0-9])"
+    if any(re.match(pattern, p.name, re.I) for p in root.glob("*")):
+        raise FileExistsError(f"{tag} already exists. Choose a new version or branch.")
+    folder = root / f"{tag}_{label}"
+    folder.mkdir(parents=True)
+    return folder / f"{song}_{folder.name}.wav"
+
+
 def release(job, state=None, *, work):
     job = local(job.absolute())
     song = job.parent
@@ -90,4 +114,5 @@ def release(job, state=None, *, work):
         if len(images) > 1:
             raise ValueError("Choose the finished cover with --artwork")
         sources.extend(images)
-    return transfer([(p, song / (song.name + p.suffix.lower())) for p in sources])
+    stem = master.stem if re.fullmatch(re.escape(song.name) + r"_V[0-9]+[A-Z]?_.+", master.stem) else song.name
+    return transfer([(p, song / (stem + p.suffix.lower())) for p in sources])

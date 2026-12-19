@@ -66,10 +66,10 @@ Both `mdx_runtime` and `hq3_model` should be true. `converted` means transcoding
 3. Mute the reference and backing. [Render](https://sv2.docs.dreamtonics.com/en/render) only the synthesized solo from project zero, including leading silence, to `05_render/lead.wav`.
 
 ```sh
-python cover.py mix work/demo/v001 work/demo/v001/05_render/lead.wav --gain -2
+python cover.py mix work/demo/v001 work/demo/v001/05_render/lead.wav --gain -2 --version V06B --label LaughMelody
 ```
 
-`--gain` adjusts the vocal in dB. Find WAV, FLAC and MP3 in `06_mix/mix-*/`. Check the entrance, last syllable, pronunciation, volume jumps and original-vocal leakage. Copy only approved exports to `07_final/`.
+`--gain` adjusts the vocal in dB. Find WAV, FLAC and MP3 in `06_mix/V06B_LaughMelody/demo_V06B_LaughMelody.*`. Use a distinct version for each take. Omitting the version selects the next number. Omitting the label uses the vocal filename stem and gain. Versioned releases keep the title, version and label on audio and cover files. Check the entrance, last syllable, pronunciation, volume jumps and original-vocal leakage. Copy only approved exports to `07_final/`.
 
 ## Local files
 
