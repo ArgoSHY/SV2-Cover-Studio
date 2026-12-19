@@ -234,6 +234,8 @@ def parser():
     r = command("request", "tool", "reason", "scope", "license")
     r.add_argument("step", choices=("transcription", "lyrics", "tuning", "mix"))
     r.add_argument("--level", required=True, choices=("open-source", "custom"))
+    r.add_argument("--research", help="Transcription only: candidate versions and sources or offline limits")
+    r.add_argument("--game-comparison", help="Transcription only: compare against GAME and justify the choice")
     r.add_argument("--version", help="Required for mix")
     r.add_argument("--label", help="Required for mix")
     r.add_argument("--gain", type=float, default=0)

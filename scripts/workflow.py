@@ -180,12 +180,22 @@ class Flow:
         return dict(job=str(self.job), schema=2, stage=self.state, revision=self.head,
                     waiting=pending or self.review, authorized=self.grant, next=actions,
                     default_separator=MDX,
+                    transcription_guidance=(
+                        "L2.1 research mature community tools and compare with GAME. "
+                        "L2.2 GAME is the baseline, L2.3 SOME is a backup. "
+                        "Record --research and --game-comparison before requesting approval. "
+                        "See docs/agents/PIPELINE.md"
+                        if "request transcription" in actions else None),
                     sv2_allowed=self.state not in ("CONVERTED", "STEMS_READY", "STEMS_REJECTED"),
                     audio_track=self.audio_track, official=self.official, backing=self.backing,
                     score=self.score, score_revision=self.score_revision,
                     base=self.base, render=self.render, mix=self.mix, accepted=self.accepted)
 
     def append(self, kind, **data):
+        # Require selection evidence on new requests without invalidating old event chains.
+        if kind == "request" and data.get("step") == "transcription":
+            self.allowed("request transcription")
+            required(data, "research", "game_comparison")
         self.apply(kind, data)
         event = dict(previous=self.head, timestamp=datetime.now(timezone.utc).isoformat(),
                      kind=kind, data=data)

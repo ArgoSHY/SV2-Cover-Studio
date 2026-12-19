@@ -187,8 +187,18 @@ class WorkflowTest(Fixture):
             self.request("transcription", "SOME", "open-source")
         self.preview("score")
         self.decide("reject")
-        self.request("transcription", "SOME", "open-source")
+        self.assertIn("L2.1", self.cli("next")["transcription_guidance"])
+        with self.assertRaisesRegex(ValueError, "Missing research"):
+            self.request("transcription", "SOME", "open-source")
+        args = ["request", "transcription", "--tool", "candidate-v1", "--level", "open-source",
+                "--reason", "fixture", "--license", "fixture", "--scope", "fixture",
+                "--research", "candidate-v1 and GAME, synthetic sources"]
+        with self.assertRaisesRegex(ValueError, "Missing game_comparison"):
+            self.cli(*args)
+        self.cli(*args, "--game-comparison", "candidate addresses the observed timing issue")
+        self.assertIn("GAME", self.cli("status")["waiting"]["research"])
         self.decide()
+        self.assertEqual(self.flow().grant["tool"], "candidate-v1")
         self.assertIn("alternative", self.cli("status")["next"])
         with self.assertRaises(ValueError):
             self.flow().allowed("lyrics")

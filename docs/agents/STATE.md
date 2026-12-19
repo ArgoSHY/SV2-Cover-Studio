@@ -10,7 +10,7 @@
 | STEMS_APPROVED | 原生识别与诊断导出 |
 | NATIVE_READY | 审听原生谱面 |
 | CANDIDATE_READY | 审听局部校正或开源替代谱面 |
-| SCORE_REJECTED | 复查输入和原生设置，必要时申请开源替代 |
+| SCORE_REJECTED | 复查输入和原生设置。严重失败时按 transcription_guidance 检索社区项目，与 GAME 比较后再申请替代 |
 | SCORE_APPROVED | 逐句校词及基础音准检查 |
 | BASE_VERIFIED | 自由调教或登记正式干声 |
 | RENDERED | 申请混音工具 |
