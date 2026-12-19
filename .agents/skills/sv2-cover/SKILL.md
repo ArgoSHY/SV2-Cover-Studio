@@ -3,14 +3,8 @@ name: sv2-cover
 description: 接手歌曲、准备分轨、完成 SV2 编辑器交接和本地进度保存。
 ---
 
-从仓库根目录读 [AGENTS](../../../AGENTS.md) 和 [README](../../../README.md)。先检查环境与最新交接，复用已有 job。核对分轨和工程零点。优先 MCP，必要时用桌面或列明人工步骤。记录任务路径、验证与下一步。
+从仓库根目录读 [README](../../../README.md)、[AGENTS](../../../AGENTS.md) 和[标准流程](../../../docs/agents/PIPELINE.md)。新机按[快速启动](../../../docs/agents/QUICKSTART.md)检查。新歌先归档。已有任务读最新交接和 next，历史批次只读。
 
-每次转出 MIDI 和歌词后，先对照同版本歌词文件或原曲歌词修正错词、漏词和重复，再回读工程并核实原唱尾声。校对结果随交接保存。英文歌曲另见[英文调教](../../../docs/agents/ENGLISH.md)。
+首项制作是人声分离。分离与原生扒谱都要内嵌展示试听，等待用户分别确认。分离确认前不得进入 SV2。旧谱仅供保存原生快照后参考。执行[编辑器操作](../../../docs/agents/MCP.md)后回读。校词、音素、基础音准和节奏核实后才自由调教。按[交接](../../../docs/agents/HANDOFF.md)保存进度。
 
-根目录有新歌时先运行 `python cover.py archive`。确认完结后按 HANDOFF 指定已验收音频和选定封面，检查单曲目录顶层的发布副本。
-
-- [QUICKSTART](../../../docs/agents/QUICKSTART.md)
-- [PIPELINE](../../../docs/agents/PIPELINE.md)
-- [基础校正后选唱，再精调；局部补救后连续复听前后句](../../../docs/agents/TUNING.md)
-- [MCP](../../../docs/agents/MCP.md)
-- [HANDOFF](../../../docs/agents/HANDOFF.md)
+**降级前必须暂停并询问用户，得到明确同意后才能继续。** 说明当前环节、功能缺失或实测问题、拟用工具和影响范围。未经同意不得试跑替代方案、编写替代实现或推进依赖该方案的步骤。沉默或超时不视为同意。授权仅限用户确认的范围，进一步降级或扩大范围须重新询问。交接记录授权范围或待确认状态。

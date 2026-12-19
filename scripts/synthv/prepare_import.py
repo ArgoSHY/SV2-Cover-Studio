@@ -31,6 +31,4 @@ def prepare(job):
     return dict(plan=str(output), sourceTempo=data["tempoMap"], lane=lane, writesProject=False)
 
 if __name__=="__main__":
-    parser=argparse.ArgumentParser()
-    parser.add_argument("job",type=Path)
-    print(json.dumps(prepare(parser.parse_args().job)))
+    raise SystemExit("Historical draft import retired. Use cover.py next JOB.")

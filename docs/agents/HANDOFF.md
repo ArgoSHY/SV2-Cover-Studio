@@ -1,29 +1,16 @@
-# 私人进度与跨设备迁移
+# 交接与归档
 
-选唱后记录选定工程与零点干声。精调后若做了局部重唱，在 `--verified` 写明补救前后版本、前句至后句的连续实听区间、干声与混音的衔接和整体唱感、采用或回退理由。未听完的部分写入 `--pending`，用 `--next` 指明复听范围，保留补救前的偏好版本。
+在 [标准流程](PIPELINE.md) 的暂停点和阶段结束时创建私人快照。路径相对 job。每次新建 handoff-时间戳.json。命令最后一行返回路径。
 
-在仓库根目录运行，参数中的文件路径相对 job。每次生成一份新的 `handoff-时间戳.json`，只用 Python 标准库。输出最后一行给出文件路径。
-
-```sh
-python scripts/handoff.py work/demo/v001
-python scripts/handoff.py work/demo/v001 --project 04_sv2/native.svp --verified "已核对主唱起点" --pending "尾声待听" --next "导出独唱"
+```powershell
+python scripts/handoff.py work/demo/v001 --project 04_sv2/native.svp --verified "<已完成及实听范围>" --pending "<未确认处>" --next "<等待或可做的操作>"
 ```
 
-第二条要求工程已存在。可选 `--preferred` 指向偏好试听稿，`--approved` 只用于明确验收的文件。未指定的字段继承上一份，传入单独的 `-` 清空。换工程时复查旧结论，不要把旧版验收套给新版。文件清单由工具扫描，听感和下一步需要代理据实填写。
+记录工具、授权范围、对照片段和取舍。--preferred 指偏好版本。--approved 只能登记已经执行 release 的验收 WAV。--artwork 记录用户选择的封面。未指定字段一般继承，单独传 - 清除。换工程复查旧结论。交接只做记录，不会确认、复制或发布。历史批次仅阅读。
 
-换电脑时克隆代码，私下复制完整歌曲目录，包括输入、各版本、配置与交接记录。不要上传到公共仓库。选择目标 job 中按文件名排序最后一份记录，检查 decisions、文件存在性和当前用户指示。绝对路径以新机器实况为准。重新链接 SV2 工程素材，不要复用旧的渲染目录。记录中的 stage 只反映 CLI 阶段。
-
-若只有 Git 克隆，可恢复制作方法，无法恢复私人歌曲。交接记录禁止记录令牌或密码。
-
-## 完结与本地发布副本
-
-确认完结后，将验收的各格式用相同主文件名放入 `07_final` 目录或其同一子目录。运行下例，按实际文件替换参数。无封面可省略 --artwork，清空旧选择用 --artwork -。
-
-```sh
-python scripts/handoff.py work/demo/v001 --approved 07_final/demo_V09_高音修正.flac --artwork 08_artwork/cover.png
-python cover.py release work/demo/v001
+```powershell
+python cover.py release work/demo/v001 --artwork 08_artwork/cover.png
+python scripts/handoff.py work/demo/v001 --preferred 06_mix/V01_轻唱/demo_V01_轻唱.wav --approved 07_final/demo_V01_轻唱.wav --artwork 08_artwork/cover.png
 ```
 
-第一条会自动复制同名音频和选定封面到 work/demo/ 顶层，第二条仅供补齐已有验收记录。未指定封面时可自动使用验收目录中唯一图片，多图需指定。仅有 preferred 不触发。若旧版副本冲突，先移走旧副本再重试。
-
-版本化交付示例为 `06_mix/V09_高音修正/demo_V09_高音修正.mp3` 和 `07_final/demo_V09_高音修正.flac`。顶层音频与封面沿用验收文件的「歌名_版号_改动」主名。旧格式仍按歌名发布。交接记录选拼所用的实际干声、轨名、区间、增益与淡化，不以最后一个工程代替整份选拼记录。
+无封面省略 --artwork。release 只复制已验收清单中的 WAV、FLAC 和 MP3 到 07_final 及单曲顶层，已选图片另复制到顶层。重复执行校验相同内容，遇到冲突停止。任何上传、外发或嵌入标签另行处理。迁移、旧任务及中断恢复见[状态说明](STATE.md)。

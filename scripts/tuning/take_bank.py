@@ -2,6 +2,12 @@
 import copy,json,sys,uuid,shutil
 from pathlib import Path
 
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    import workflow
+    workflow.guard_experiment(Path(__file__), sys.argv[1:])
+
+
 def uid():
     return str(uuid.uuid4())
 

@@ -1,6 +1,12 @@
 """Apply a local phrase score to a HALO arrangement at 120 bpm."""
 import json, sys, uuid
 from pathlib import Path
+
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    import workflow
+    workflow.guard_experiment(Path(__file__), sys.argv[1:])
+
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'.local/pkgs'))
 import numpy as np
 

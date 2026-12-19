@@ -8,18 +8,7 @@ try {
  await client.connect(new StdioClientTransport({command:process.execPath,args:[cli]}))
  const [name,arg]=process.argv.slice(2)
  const {tools}=await client.listTools()
- if(name==='draft'){
-   const args=JSON.parse(readFileSync(0,'utf8'))
-   const invoke=async(name,params)=>{
-     const result=await client.callTool({name,arguments:params})
-     if(result.isError) throw Error(result.content[0].text)
-     return JSON.parse(result.content[0].text)
-   }
-   const state=await invoke('sv_query',{action:'get_track_notes',args:{trackIndex:1},contextMode:'writeIntent'})
-   if(state.track.noteCount||state.groupCount!==1||state.groups[0].instrumental||state.projectFile) throw Error('Expected blank track')
-   const result=await invoke('sv_command',{action:'add_notes',args,contextId:state.groups[0].contextId})
-   console.log(JSON.stringify(result))
- }
+ if(name==='draft') throw Error('Draft imports retired. Use Voice-to-MIDI.')
  else if(!name) console.log(tools.map(t=>t.name).join(' '))
  else if (!arg) console.log(JSON.stringify(tools.find(t=>t.name===name)?.inputSchema))
  else {

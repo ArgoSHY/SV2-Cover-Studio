@@ -4,11 +4,14 @@ import json
 import os
 import re
 import subprocess
+import sys
 from pathlib import Path
 from urllib.parse import quote
 from uuid import uuid4
 
 WORK = Path(__file__).resolve().parents[2] / "work"
+sys.path.insert(0, str(WORK.parent / "scripts"))
+import workflow
 
 
 def extract(audio, out):
@@ -39,6 +42,7 @@ def main():
         parser.error("Expected a local work/ job and unlinked 08_artwork")
     if args.audio and not args.audio.is_file():
         parser.error("Audio file missing")
+    workflow.Flow(root, WORK)  # legacy batches stay read-only
     folder = art / ("session-" + uuid4().hex[:10])
     refs = folder / "references"
     refs.mkdir(parents=True)

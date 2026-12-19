@@ -1,3 +1,5 @@
+if __name__ == "__main__":
+    raise SystemExit("Historical experiment only. Use cover.py next JOB for the managed workflow.")
 """Mix the three separately rendered HALO stems, using only the backing as music."""
 from pathlib import Path
 import os,sys,subprocess

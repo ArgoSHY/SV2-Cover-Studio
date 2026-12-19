@@ -5,11 +5,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-if __package__:
-    from .library import release
-else:
-    from library import release
-
+import workflow as wf
 WORK = Path(__file__).resolve().parents[1] / "work"
 
 
@@ -20,7 +16,9 @@ def snapshot(job, **updates):
     meta = root / "job.json"
     if meta.is_symlink():
         raise ValueError("Expected a local job.json")
-    stage = json.loads(meta.read_text(encoding="utf-8-sig"))["stage"]
+    flow = wf.Flow(root, WORK)
+    status = flow.status()
+    status.pop("job")
     previous = sorted(root.glob("handoff-*.json"))
     state = {}
     if previous:
@@ -28,6 +26,9 @@ def snapshot(job, **updates):
         if last.is_symlink():
             raise ValueError("Unexpected linked snapshot")
         state = json.loads(last.read_text(encoding="utf-8"))["decisions"]
+    if updates.get("project") and updates["project"] != state.get("project"):
+        for key in ("verified", "pending", "next"):
+            state.pop(key, None)
     for key, value in updates.items():
         if value is None:
             continue
@@ -40,8 +41,14 @@ def snapshot(job, **updates):
                 raise ValueError("Selected file must belong to this job")
             value = p.relative_to(root).as_posix()
         state[key] = value
-    if (updates.get("approved") or updates.get("artwork")) and state.get("approved", "").startswith("07_final/"):
-        release(root, state, work=WORK)
+    if flow.accepted and not updates.get("approved") and state.get("approved") != "07_final/" + Path(flow.accepted["files"][0]["path"]).name:
+        state.pop("approved", None)
+    if state.get("approved"):
+        wf.check(flow.accepted, "Missing user acceptance")
+        proof = flow.accepted["files"][0]
+        expected = "07_final/" + Path(proof["path"]).name
+        wf.check(state["approved"] == expected and wf.digest(root / expected) == proof["sha256"],
+                 "Use the released WAV from cover.py release")
     inventory = {}
     for folder in ("02_stems", "03_analysis", "04_sv2", "05_render", "05_vocals", "06_mix", "07_final", "08_artwork"):
         base = root / folder
@@ -49,7 +56,7 @@ def snapshot(job, **updates):
             inventory[folder] = sorted(p.relative_to(root).as_posix()
                 for p in base.rglob("*") if p.is_file() and p.resolve().is_relative_to(root))
     now = datetime.now(timezone.utc)
-    data = dict(timestamp=now.isoformat(), stage=stage, decisions=state, files=inventory)
+    data = dict(timestamp=now.isoformat(), stage=flow.state, workflow=status, decisions=state, files=inventory)
     path = root / now.strftime("handoff-%Y%m%dT%H%M%S%fZ.json")
     with path.open("x", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)

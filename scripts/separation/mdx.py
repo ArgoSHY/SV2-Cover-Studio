@@ -1,5 +1,9 @@
 """Stereo MDX HQ3, local CPU inference on an existing converted job."""
-import sys, json, hashlib, wave, time
+if __name__ == "__main__":
+    raise SystemExit("Use cover.py separate JOB after explicit approval.")
+
+import sys, hashlib, wave, time
+import workflow as wf
 from pathlib import Path
 root = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(root / ".local/pkgs"))
@@ -27,15 +31,13 @@ def predict(session, block):
         weight[s] += window**2
     return buf[:,N//2:-N//2]/weight[N//2:-N//2]
 
-def main(job):
-    meta = job/'job.json'
-    info = json.loads(meta.read_text())
-    model = root/'models/UVR-MDX-NET-Inst_HQ_3.onnx'
+def run(flow):
+    flow.require_tool("separation", wf.MDX)
+    job = flow.job
+    model = root / "models" / wf.MODEL
     digest = hashlib.sha256(model.read_bytes()).hexdigest()
-    if digest != '317554b07fe1ea5279a77f2b1520a41ea4b93432560c4ffd08792c30fddf9adc':
-        raise ValueError('Unexpected model')
-    if info['stage'] != 'converted':
-        raise ValueError('Expected converted job')
+    if digest != wf.HQ3:
+        raise ValueError("Unexpected model")
     opt = ort.SessionOptions()
     opt.intra_op_num_threads = 6
     session = ort.InferenceSession(str(model), opt, providers=['CPUExecutionProvider'])
@@ -63,9 +65,4 @@ def main(job):
         with (folder/(name+'.wav')).open('xb') as stream, wave.open(stream,'wb') as w:
             w.setparams((2,2,44100,0,'NONE',''))
             w.writeframes(pcm.tobytes())
-    info.update(stage='sv2',model=model.name,sha256=digest,gain=gain)
-    meta.write_text(json.dumps(info,indent=2))
-    print(json.dumps(info))
-
-if __name__ == '__main__':
-    main(Path(sys.argv[1]).resolve())
+    return dict(model=model.name, sha256=digest, gain=gain)

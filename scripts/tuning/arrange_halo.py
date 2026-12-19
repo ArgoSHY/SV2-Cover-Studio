@@ -1,6 +1,12 @@
 """Arrange a reviewed 120 BPM HALO performance into editable SV2 sections."""
 import math, copy, uuid, json, sys, secrets
 from pathlib import Path
+
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    import workflow
+    workflow.guard_experiment(Path(__file__), sys.argv[1:])
+
 U=1411200000
 def uid(): return str(uuid.uuid4())
 def arrange(src):

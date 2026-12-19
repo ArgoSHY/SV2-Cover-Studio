@@ -27,12 +27,11 @@ Check that both flags are true. Review the project MCP settings before trusting 
 
 - 先用 `sv_describe` 查看功能，再核对 `get_project_info` 的文件名。写入前使用同一客户端针对目标查询 `writeIntent`。不要跨进程复用上下文。
 - Inspect capabilities with `sv_describe` and verify the filename with `get_project_info`. Query only the intended target with `writeIntent` in the same client before editing. Separate CLI invocations do not share contexts.
-- `scripts/synthv/prepare_import.py` 只检查导入计划。`scripts/synthv/write_draft.py` 会写入占位歌词。仅适用于 `scripts/analysis/melody.py` 生成的同版 JSON/MIDI 和未保存、停止播放、120 BPM 的空白单歌声轨工程。
-- `scripts/synthv/prepare_import.py` checks the import plan. `scripts/synthv/write_draft.py` writes placeholder syllables to a blank, stopped, unsaved 120 BPM project with one vocal track. It expects matching JSON and MIDI from `scripts/analysis/melody.py`. Save manually.
+历史 draft 写入和自制旋律入口已停用。分离获用户确认后才可进入编辑器。遵循[标准流程](agents/PIPELINE.md)。
 
 ## 日语校词 · Japanese review
 
-先另存原生 Voice-to-MIDI 工程，120 BPM、单主唱组、零偏移。LRC 每行一个时间标签。<br>
+可选自写模块，先通过扒谱试听、核实许可，并对 ja_review.py 单独取得工具授权。输出不能代替逐句校词报告。先另存原生 Voice-to-MIDI 工程，120 BPM、单主唱组、零偏移。LRC 每行一个时间标签。<br>
 Save a native Voice-to-MIDI snapshot first. This experiment assumes 120 BPM, one lead group at zero offset and one timestamp per LRC line.
 
 ```sh
@@ -63,8 +62,4 @@ Check `03_analysis/ja_review.json`. Counts alone cannot validate sung readings. 
 | `scripts/tuning/breathe_halo.py`, `scripts/mixing/air_mix.py` | 独立 br 轨和参考动态 · synthesized breaths and reference envelope |
 | `scripts/mixing/vocal_ride.py`, `scripts/mixing/mix_halo.py` | 人声电平与多轨混音 · level riding and stem mixing |
 
-上述实验包含特定歌曲的时间、轨道布局、版本名及音符编号，依赖未发布的私人 JSON 和工程。请在副本上适配。SVP 直接编辑依赖文件格式，需在编辑器复核。基础混音请用 `cover.py mix`。<br>
-These scripts assume song-specific timing, track layouts, filenames and note indices. Private JSON and projects are excluded. Adapt on copies and verify direct SVP edits in the editor. Use `cover.py mix` for general work.
-
-`scripts/separation/separate.ps1` 和 `prepare --model` 是可选的外部 CLI 实验，未纳入核心验证。外部 CLI 可能下载权重。<br>
-The legacy `scripts/separation/separate.ps1` and `prepare --model` adapters are outside the tested core. The external CLI may download weights. Review dependencies and model terms before enabling it.
+以上为历史实验，包含歌曲专属假设和私人配置。历史混音、外部分离和自制音符入口已停用。调教脚本需通过基础检查并获对应授权。标准入口见 [PIPELINE](agents/PIPELINE.md)。

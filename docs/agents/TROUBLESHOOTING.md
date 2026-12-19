@@ -3,8 +3,8 @@
 | 现象 | 顺序 |
 |---|---|
 | ffmpeg 为 null | 检查 PATH 或 FFMPEG，再重跑 doctor。确认支持 libmp3lame |
-| separator 为 null | 仅影响可选外部适配器。内置分离看 mdx_runtime、hq3_model 与权重校验 |
-| 找不到工作目录 | 核对实际 job。外部路径会生成 work/_runs。迁移后旧 JSON 的绝对路径可能失效 |
+| separator 为 null | 旧适配器已停用。内置分离看 mdx_runtime、hq3_model 与权重校验 |
+| 找不到工作目录 | 核对实际 job。新任务只接受单曲 00_original 下的输入。迁移后旧 JSON 的绝对路径可能失效 |
 | MCP 无心跳 | 同一用户与临时目录启动脚本，检查目标窗口，重查状态。不要对错误工程试写 |
 | 校词数量不符 | 先看 ja_review.json，检查促音、长音、连音与歌词重复。更换扒谱结果后重审索引 |
 | 输出有原唱或双倍伴奏 | 核对独奏、导出范围和实际文件，重新导出干声。不得用 reference.wav 替代 |

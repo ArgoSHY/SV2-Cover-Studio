@@ -1,3 +1,5 @@
+if __name__ == "__main__":
+    raise SystemExit("Historical experiment only. Use cover.py next JOB for the managed workflow.")
 """Build a separate SV2 lyric project from a one-group draft and a reviewed score."""
 import copy,json,re,secrets,sys,uuid,wave
 from pathlib import Path

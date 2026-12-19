@@ -4,8 +4,8 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-import handoff
-from library import intake, release, mix_target
+
+from library import intake, transfer, mix_target
 
 
 class LibraryTest(unittest.TestCase):
@@ -44,32 +44,18 @@ class LibraryTest(unittest.TestCase):
         for bad in ("", "../outside", "a:b"):
             with self.assertRaises(ValueError):
                 mix_target(job, "demo", None, bad)
-        final = job / "07_final"
-        final.mkdir()
-        (job / "job.json").write_text("{}")
-        (final / master.name).write_bytes(b"wav")
-        release(job, {"approved": "07_final/" + master.name}, work=self.work)
-        self.assertEqual((job.parent / master.name).read_bytes(), b"wav")
 
-    def test_release(self):
-        job = self.work / "demo/v001"
-        final = job / "07_final/V1"
-        final.mkdir(parents=True)
-        (job / "job.json").write_text('{"stage":"sv2"}')
-        for name in ("song.wav", "song.mp3", "ab.mp3", "cover.png"):
-            (final / name).write_bytes(name.encode())
-        self.addCleanup(setattr, handoff, "WORK", handoff.WORK)
-        handoff.WORK = self.work
-        handoff.snapshot(job, preferred="07_final/V1/song.wav")
-        with self.assertRaises(ValueError):
-            release(job, work=self.work)
-        handoff.snapshot(job, approved="07_final/V1/song.wav")
-        self.assertEqual((job.parent / "demo.png").read_bytes(), b"cover.png")
-        self.assertEqual((job.parent / "demo.mp3").read_bytes(), b"song.mp3")
-        self.assertEqual(len(release(job, work=self.work)), 3)
-        (job.parent / "demo.wav").write_bytes(b"manual")
+    def test_release_copy_safety(self):
+        self.work.mkdir()
+        src, dst = self.work / "master.wav", self.work / "copy.wav"
+        src.write_bytes(b"audio")
+        for _ in range(2):
+            transfer([(src, dst)])
+            self.assertEqual(src.read_bytes(), dst.read_bytes())
+        dst.write_bytes(b"manual")
         with self.assertRaises(FileExistsError):
-            release(job, work=self.work)
+            transfer([(src, dst)])
+        self.assertEqual(dst.read_bytes(), b"manual")
 
 
 if __name__ == "__main__":

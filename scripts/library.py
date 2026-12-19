@@ -1,11 +1,12 @@
-"""Local intake and release copies. Never uploads files."""
+"""Local intake, exclusive copy and mix naming. Never uploads files."""
 from filecmp import cmp
 from pathlib import Path
-import json
+
 import shutil
 import re
 
 AUDIO = {".mp3", ".wav", ".flac", ".m4a", ".ogg", ".opus", ".aac", ".wma", ".aif", ".aiff"}
+VIDEO = {".mp4", ".mkv", ".webm", ".mov", ".m4v", ".avi", ".flv", ".mpg", ".mpeg", ".m2ts"}
 LYRICS = {".lrc", ".txt", ".srt", ".vtt"}
 IMAGES = {".png", ".jpg", ".jpeg", ".webp"}
 
@@ -43,10 +44,10 @@ def transfer(pairs, move=False):
 def intake(root, song=None):
     root = root.resolve()
     files = sorted(p for p in root.iterdir() if p.is_file())
-    songs = [p for p in files if p.suffix.lower() in AUDIO]
+    songs = [p for p in files if p.suffix.lower() in AUDIO | VIDEO]
     if song is not None:
         if song not in songs:
-            raise ValueError("Expected a root audio file")
+            raise ValueError("Expected root audio or MV")
         songs = [song]
     pairs = []
     titles = {}
@@ -87,32 +88,3 @@ def mix_target(job, song, version, label):
     folder = root / f"{tag}_{label}"
     folder.mkdir(parents=True)
     return folder / f"{song}_{folder.name}.wav"
-
-
-def release(job, state=None, *, work):
-    job = local(job.absolute())
-    song = job.parent
-    if song.parent != work or song.name == "_runs" or not local(job / "job.json").is_file():
-        raise ValueError("Expected work/<song>/<version>")
-    if state is None:
-        records = sorted(job.glob("handoff-*.json"))
-        if not records:
-            raise ValueError("Missing handoff")
-        state = json.loads(local(records[-1]).read_text(encoding="utf8"))["decisions"]
-    master = local(job / state.get("approved", ""))
-    if not master.is_relative_to(job / "07_final") or master.suffix.lower() not in AUDIO:
-        raise ValueError("Select approved audio in 07_final first")
-    sources = [master] + [p for p in master.parent.iterdir() if p != master
-                          and p.stem == master.stem and p.suffix.lower() in AUDIO]
-    if state.get("artwork"):
-        image = local(job / state["artwork"])
-        if not image.is_relative_to(job) or image.suffix.lower() not in IMAGES:
-            raise ValueError("Invalid artwork")
-        sources.append(image)
-    else:
-        images = [p for p in master.parent.iterdir() if p.suffix.lower() in IMAGES]
-        if len(images) > 1:
-            raise ValueError("Choose the finished cover with --artwork")
-        sources.extend(images)
-    stem = master.stem if re.fullmatch(re.escape(song.name) + r"_V[0-9]+[A-Z]?_.+", master.stem) else song.name
-    return transfer([(p, song / (stem + p.suffix.lower())) for p in sources])

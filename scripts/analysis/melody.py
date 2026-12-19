@@ -1,3 +1,5 @@
+if __name__ == "__main__":
+    raise SystemExit("Historical experiment only. Use cover.py next JOB for the managed workflow.")
 """Draft monophonic MIDI from the reference vocal, with a 120 BPM time grid."""
 import sys,wave,struct,json
 from pathlib import Path

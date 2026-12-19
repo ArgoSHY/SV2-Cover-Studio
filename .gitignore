@@ -30,6 +30,13 @@ node_modules/
 *.mp4
 *.mkv
 *.webm
+*.mov
+*.m4v
+*.avi
+*.flv
+*.mpg
+*.mpeg
+*.m2ts
 *.vpr
 *.pt
 *.bin
