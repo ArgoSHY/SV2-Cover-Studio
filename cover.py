@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import urllib.request
 import wave
 from pathlib import Path
 
@@ -77,14 +78,41 @@ def official(flow, a):
                        audio=flow.proof(wf.OFFICIAL, "02_stems"))
 
 
+def ensure_hq3():
+    model = local(ROOT / "models" / wf.MODEL)
+    if model.exists():
+        wf.check(model.is_file() and wf.digest(model) == wf.HQ3,
+                 "Unexpected HQ3 file. Preserved existing file, check model source.")
+        return
+    model.parent.mkdir(exist_ok=True)
+    url = "https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/" + wf.MODEL
+    with tempfile.TemporaryDirectory(dir=model.parent) as folder:
+        part = Path(folder) / wf.MODEL
+        with urllib.request.urlopen(url, timeout=90) as response, part.open("xb") as f:
+            shutil.copyfileobj(response, f)
+        wf.check(wf.digest(part) == wf.HQ3, "HQ3 download failed SHA-256 verification")
+        os.link(part, model)
+
+
+def ensure_runtime():
+    packages = local(ROOT / ".local/pkgs")
+    sys.path.insert(0, str(packages))
+    if not all(importlib.util.find_spec(x) for x in ("numpy", "onnxruntime")):
+        subprocess.run([sys.executable, "-m", "pip", "install", "--only-binary=:all:",
+                        "--no-deps", "--target", str(packages), "-r",
+                        str(ROOT / "requirements/requirements-mdx.txt")], check=True)
+        importlib.invalidate_caches()
+
+
 def separate(flow):
     flow.allowed("separate")
-    flow.require_tool("separation", wf.MDX)
-    from separation import mdx
     job = flow.job
     local(job / "02_stems").mkdir(exist_ok=True)
     for name in (wf.VOICE, wf.BACKING):
         wf.check(not local(job / name).exists(), "Stem already exists. Prepare a fresh batch.")
+    ensure_hq3()
+    ensure_runtime()
+    from separation import mdx
     info = mdx.run(flow)
     for name in (wf.VOICE, wf.BACKING):
         info[name] = flow.proof(name, "02_stems")
@@ -204,7 +232,7 @@ def parser():
     for name in ("status", "next", "audit", "separate", "cancel"):
         command(name)
     r = command("request", "tool", "reason", "scope", "license")
-    r.add_argument("step", choices=("separation", "transcription", "lyrics", "tuning", "mix"))
+    r.add_argument("step", choices=("transcription", "lyrics", "tuning", "mix"))
     r.add_argument("--level", required=True, choices=("open-source", "custom"))
     r.add_argument("--version", help="Required for mix")
     r.add_argument("--label", help="Required for mix")

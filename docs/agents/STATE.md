@@ -4,7 +4,7 @@
 
 | 状态 | 下一步 |
 |---|---|
-| CONVERTED | 申请分离工具 |
+| CONVERTED | 直接 separate 使用默认 UVR HQ3，随后仍需试听确认 |
 | STEMS_READY | 生成人声试听 |
 | STEMS_REJECTED | 新批次重做 |
 | STEMS_APPROVED | 原生识别与诊断导出 |

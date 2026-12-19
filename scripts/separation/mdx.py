@@ -1,6 +1,6 @@
 """Stereo MDX HQ3, local CPU inference on an existing converted job."""
 if __name__ == "__main__":
-    raise SystemExit("Use cover.py separate JOB after explicit approval.")
+    raise SystemExit("Use cover.py separate JOB.")
 
 import sys, hashlib, wave, time
 import workflow as wf
@@ -32,7 +32,7 @@ def predict(session, block):
     return buf[:,N//2:-N//2]/weight[N//2:-N//2]
 
 def run(flow):
-    flow.require_tool("separation", wf.MDX)
+    flow.allowed("separate")
     job = flow.job
     model = root / "models" / wf.MODEL
     digest = hashlib.sha256(model.read_bytes()).hexdigest()

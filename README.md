@@ -25,6 +25,7 @@ doctor 的 null 表示缺失。separator 是旧适配器，HQ3 查看 mdx_runtim
 ```powershell
 python cover.py prepare work/demo/00_original/song.mp3
 python cover.py next work/demo/v001
+python cover.py separate work/demo/v001
 ```
 
 本地 MP4、MKV、WebM、MOV 等 MV 可直接传入 prepare，默认提取第一条音轨，第二条用 --audio-track 1。Agent 可主动搜索并下载允许获取的同版 LRC、配套原曲和官方伴奏。官方伴奏可加入试听供选择。详见[素材准备与主动检索](docs/agents/PIPELINE.md#素材准备与主动检索)。下载由 Agent 操作，CLI 只读取本地文件。
@@ -34,7 +35,7 @@ python cover.py next work/demo/v001
 ## 工具和交接
 
 - [标准流程](docs/agents/PIPELINE.md)列出授权、试听、校词表和交付命令。用户必须明确确认当次结果。遇到不支持内嵌播放器的客户端，报告限制并等待实际试听。
-- 分离适配器使用仓库自写 MDX 推理及 [UVR HQ3 权重](https://github.com/TRvlvr/model_repo/releases/tag/all_public_uvr_models)。核对许可和依赖后才可在独立环境安装 [MDX 依赖](requirements/requirements-mdx.txt)，权重放入 models/。工具可用不代表已授权。禁止上传私人音频。
+- 默认分离工具为仓库 MDX 推理及 [UVR HQ3 权重](https://github.com/TRvlvr/model_repo/releases/tag/all_public_uvr_models)。无需逐曲申请降级。separate 优先复用已有文件，缺少权重时从上游下载并核对 SHA-256，缺少运行依赖时通过当前 Python 的 pip 安装[固定依赖](requirements/requirements-mdx.txt)至 .local/pkgs。损坏的权重不会被覆盖。分离后仍须展示试听并等用户确认。禁止上传私人音频。
 - 编辑器操作可由人、MCP 或桌面协助完成，见 [MCP](docs/agents/MCP.md)。CLI 检查文件和记录，无法替用户听音或控制外部程序。
 - [调教建议](docs/agents/TUNING.md)、[混音复核](docs/agents/MIXING.md)、[日语专项与实验目录](docs/WORKFLOW.md)、[可选封面](extra/artwork/README.md)。仓库提供制作、调教、复核及封面四个技能。
 

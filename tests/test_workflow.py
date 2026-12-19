@@ -1,5 +1,6 @@
 """Synthetic fixtures only. No model, desktop, user media or actual approvals."""
 import json
+import io
 import shutil
 import sys
 import tempfile
@@ -46,12 +47,14 @@ class Fixture(unittest.TestCase):
         return self.cli("decide", answer, "--revision", self.flow().head, "--reply", "synthetic fixture")
 
     def request(self, step="separation", tool=wf.MDX, level="custom"):
+        if step == "separation":  # old v2 records, no longer emitted by the CLI
+            with wf.transaction(self.job, self.work) as f:
+                return f.append("request", step=step, tool=tool, level=level,
+                                reason="test", scope="one", license="fixture")
         return self.cli("request", step, "--tool", tool, "--reason", "test",
                         "--level", level, "--scope", "one", "--license", "fixture")
 
     def separated(self):
-        self.request()
-        self.decide()
         f = self.flow()
         data = dict(model=wf.MODEL, sha256=wf.HQ3, gain=1)
         for i, name in enumerate((wf.VOICE, wf.BACKING)):
@@ -109,18 +112,44 @@ class WorkflowTest(Fixture):
             with self.assertRaises(ValueError):
                 self.cli(action)
 
-    def test_missing_grant_and_manual_stems(self):
+    def test_default_separation_and_manual_stems(self):
+        self.assertEqual(self.cli("next")["next"], ["separate"])
         wav(self.job / wf.VOICE, 2)
         wav(self.job / wf.BACKING, 3)
-        for action in ("separate", "native", "preview stems", "mix", "release", "lyrics"):
+        for action in ("native", "preview stems", "mix", "release", "lyrics"):
             with self.assertRaises(ValueError):
                 self.flow().allowed(action)
+        with self.assertRaises(ValueError):
+            self.cli("separate")
+
+    def test_pending_old_hq3_request_needs_no_decision(self):
         self.request()
-        with self.assertRaises(ValueError):
-            self.cli("separate")
-        self.decide("reject")
-        with self.assertRaises(ValueError):
-            self.cli("separate")
+        self.assertIsNone(self.cli("status")["waiting"])
+        self.separated()
+        self.assertFalse(self.cli("next")["sv2_allowed"])
+
+    def test_model_download_once_and_verify_before_install(self):
+        self.addCleanup(setattr, cover, "ROOT", cover.ROOT)
+        self.addCleanup(setattr, cover.urllib.request, "urlopen", cover.urllib.request.urlopen)
+        self.addCleanup(setattr, wf, "HQ3", wf.HQ3)
+        cover.ROOT = self.work.parent
+        target = cover.ROOT / "models" / wf.MODEL
+        calls = []
+        def download(url, timeout):
+            calls.append(url)
+            return io.BytesIO(self.original.read_bytes())
+        cover.urllib.request.urlopen = download
+        with self.assertRaisesRegex(ValueError, "SHA-256"):
+            cover.ensure_hq3()
+        self.assertFalse(target.exists())
+        wf.HQ3 = wf.digest(self.original)
+        cover.ensure_hq3()
+        cover.ensure_hq3()
+        self.assertEqual(len(calls), 2)
+        target.write_bytes(b"unexpected")
+        with self.assertRaisesRegex(ValueError, "Unexpected HQ3"):
+            cover.ensure_hq3()
+        self.assertEqual(target.read_bytes(), b"unexpected")
 
     def test_scope_and_revision(self):
         revision = self.request()["revision"]

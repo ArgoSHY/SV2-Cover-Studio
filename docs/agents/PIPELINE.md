@@ -26,11 +26,9 @@ python cover.py prepare "work/demo/00_original/song.mkv" --audio-track 1
 
 ## 1. 分离与第一次用户试听
 
-先 doctor、archive、prepare。检查原始录音版本。仓库提供自写 HQ3 适配器，模型出自 UVR。检查 [模型说明](../../README.md) 和 [依赖许可](../THIRD_PARTY.md)。若计划采用仓库实现，说明为何现有成熟工具不满足本环节需要，并取得限定授权。未获批准时保持暂停。
+先 doctor、archive、prepare。检查原始录音版本。**UVR MDX HQ3 是标准分离工具，直接 separate，无需 request 或 decide 工具授权。** 不需要先检查 SV2 或其他分离器。已有合格模型和运行环境直接复用，缺失时自动从指定来源补齐并校验。旧版待确认的 HQ3 工具请求不再阻塞。若确有具体使用限制、下载失败或摘要异常则停止排查，不能自行替换模型。见[模型说明](../../README.md)和[依赖许可](../THIRD_PARTY.md)。
 
 ```powershell
-python cover.py request $j separation --level custom --tool mdx.py/HQ3 --reason "<已检查方案与不足>" --scope "<本批次原曲的分离范围>" --license "<模型及依赖核查>"
-# 用户明确同意并登记 decide 后
 python cover.py separate $j
 # 若有已核验的官方伴奏，在此处先执行下文 official 命令
 python cover.py preview $j stems --start 39 --seconds 12 --checks "<版本、零点、伴奏残留、人声损失、和声>" --listened "<实际听过的区间或未实听>"

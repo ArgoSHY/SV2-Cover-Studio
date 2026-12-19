@@ -45,7 +45,7 @@ def run(root):
     tone(song.parent / "off.wav", 880)
     official = ["--file", "off.wav", "--origin", "fixture", "--alignment", "0"]
     cli("official", job, *official, blocked=True)
-    cli("separate", job, blocked=True)
+    assert result["next"] == ["separate"] and result["waiting"] is None
 
     def yes(data):
         return cli("decide", job, "approve", "--revision", data["revision"], "--reply", "fixture")
@@ -61,7 +61,6 @@ def run(root):
             assert (job / player).is_file()
         return result
 
-    request("separation", wf.MDX)
     # Never invoke a model or open SV2. Simulate completed adapter output in this temp root only.
     f = wf.Flow(job, work)
     stems = {}

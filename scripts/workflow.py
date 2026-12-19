@@ -21,7 +21,7 @@ HQ3 = "317554b07fe1ea5279a77f2b1520a41ea4b93432560c4ffd08792c30fddf9adc"
 MDX = "mdx.py/HQ3"
 MIXER = "cover.py/ffmpeg"
 STEPS = {
-    "CONVERTED": ["request separation"],
+    "CONVERTED": ["separate"],
     "STEMS_READY": ["preview stems"],
     "STEMS_REJECTED": ["prepare new batch"],
     "STEMS_APPROVED": ["native"],
@@ -166,7 +166,11 @@ class Flow:
         actions = STEPS[self.state].copy()
         if self.state == "STEMS_READY" and not self.official:
             actions.append("official")
-        if self.review or self.request:
+        # Earlier v2 jobs could be paused on an unnecessary HQ3 request.
+        pending = self.request
+        if pending and pending["step"] == "separation":
+            pending = None
+        if self.review or pending:
             actions = ["decide"]
             if self.review and self.review["target"] != "final":
                 actions.append("preview " + self.review["target"])
@@ -174,7 +178,8 @@ class Flow:
             actions = [{"separation":"separate", "transcription":"alternative",
                         "mix":"mix", "lyrics":"lyrics", "tuning":"render"}[self.grant["step"]], "cancel"]
         return dict(job=str(self.job), schema=2, stage=self.state, revision=self.head,
-                    waiting=self.request or self.review, authorized=self.grant, next=actions,
+                    waiting=pending or self.review, authorized=self.grant, next=actions,
+                    default_separator=MDX,
                     sv2_allowed=self.state not in ("CONVERTED", "STEMS_READY", "STEMS_REJECTED"),
                     audio_track=self.audio_track, official=self.official, backing=self.backing,
                     score=self.score, score_revision=self.score_revision,
@@ -209,7 +214,10 @@ class Flow:
 
     def apply(self, kind, d):
         if kind == "request":
-            self.allowed("request " + d["step"])
+            if d["step"] == "separation":
+                self.allowed("separate")  # replay legacy HQ3 requests only
+            else:
+                self.allowed("request " + d["step"])
             required(d, "tool", "reason", "scope", "license")
             step = d["step"]
             if step in ("separation", "mix"):
@@ -224,7 +232,8 @@ class Flow:
             self.request = d
             return
         if kind == "decide":
-            self.allowed("decide")
+            if not (self.request and self.request["step"] == "separation"):
+                self.allowed("decide")
             required(d, "reply")
             check(d["revision"] == self.head and d["answer"] in ("approve", "reject"), "Stale decision")
             yes = d["answer"] == "approve"
@@ -267,7 +276,7 @@ class Flow:
             return
         self.allowed(kind)
         if kind == "separate":
-            self.require_tool("separation", MDX)
+            self.request = None
             check(d["model"] == MODEL and d["sha256"] == HQ3 and 0 < d["gain"] <= 1, "Unexpected separation")
             for name in (VOICE, BACKING):
                 check(d[name]["path"] == name, "Wrong stem")
