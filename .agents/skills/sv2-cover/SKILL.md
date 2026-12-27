@@ -1,12 +1,11 @@
 ---
 name: sv2-cover
-description: 接手歌曲、准备分轨、完成 SV2 编辑器交接和本地进度保存。
+description: 生产模式。新建或接手单曲，完成归档、分离、原生扒谱、校词和工程交付。开发或测试这些功能时不触发。
 ---
 
-从仓库根目录读 [README](../../../README.md)、[AGENTS](../../../AGENTS.md) 和[标准流程](../../../docs/agents/PIPELINE.md)。新机按[快速启动](../../../docs/agents/QUICKSTART.md)检查。新歌先归档。已有任务读最新交接和 next，历史批次只读。
+遵守 [AGENTS](../../../AGENTS.md) 的读取范围与[制作共同规则](../../../docs/agents/PIPELINE.md#共同规则)。沿用当前会话，按工序选读，无需通读。
 
-首项制作直接运行 cover.py separate，使用默认 UVR MDX HQ3。已有直接复用，缺失自动补齐。此步骤不属降级，不询问逐曲工具或权重授权。分离与原生扒谱都要内嵌展示试听，等待用户分别确认。分离确认前不得进入 SV2。旧谱仅供保存原生快照后参考。执行[编辑器操作](../../../docs/agents/MCP.md)后回读。校词、音素、基础音准和节奏核实后才自由调教。按[交接](../../../docs/agents/HANDOFF.md)保存进度。
-
-原生扒谱严重失败时按[开源选型](../../../docs/agents/PIPELINE.md#原生扒谱严重失败时的开源选型)检索近期成熟项目并与 GAME 比较，SOME 作备选。静态调研无需授权。记录 --research 和 --game-comparison，获准后才能安装、下载模型或试跑。
-
-**降级前必须暂停并询问用户，得到明确同意后才能继续。** 说明当前环节、功能缺失或实测问题、拟用工具和影响范围。未经同意不得试跑替代方案、编写替代实现或推进依赖该方案的步骤。沉默或超时不视为同意。授权仅限用户确认的范围，进一步降级或扩大范围须重新询问。交接记录授权范围或待确认状态。
+- 新歌只看[素材准备](../../../docs/agents/PIPELINE.md#素材准备与主动检索)和[第 1 节](../../../docs/agents/PIPELINE.md#1-分离与第一次用户试听)。确认正式曲名，用 new 或 archive 自动编号。分离直接用 HQ3。按[共同规则](../../../docs/agents/PIPELINE.md#共同规则)展示播放器、等待用户。
+- 接手用 `python cover.py resume JOB`。先处理 waiting 或 [project_issue](../../../docs/agents/STATE.md#当前主工程与版本)。不翻旧交接，不重新 prepare。
+- 分离确认后才按第 2 节与 [MCP](../../../docs/agents/MCP.md)进 SV2。原生结果待用户确认。严重失败才看[备选与授权](../../../docs/agents/PIPELINE.md#原生扒谱严重失败时的开源选型)。
+- 第 3 节校词，确认基础后按需精调。第 5 节交付可编辑 SVP，仅音频成品读第 6 节。要保存未登记的信息时看[交接](../../../docs/agents/HANDOFF.md)。

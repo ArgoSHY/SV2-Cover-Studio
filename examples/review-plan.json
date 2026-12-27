@@ -1,0 +1,30 @@
+{
+  "title": "示例曲 · 第二轮试听",
+  "baseline": "V14",
+  "candidates": ["V15", "V15B"],
+  "sections": [
+    {
+      "title": "主歌 · 连读",
+      "start": 14.2, "end": 16.7,
+      "previewIn": 12, "previewOut": 19.5,
+      "change": "减轻过渡元音，让重音落在词组末尾。",
+      "listen": "快句有没有连起来，字还听得清吗？",
+      "versions": ["V14", "V15"],
+      "steps": [3, 4]
+    },
+    {
+      "title": "副歌 · 尾音",
+      "start": 39, "end": 41,
+      "previewIn": 36, "previewOut": 44,
+      "change": "比较原来的收尾与两种力度变化。",
+      "listen": "保留原音量，听尾音和下一句能否自然接上。",
+      "steps": [8, 12]
+    }
+  ],
+  "steps": [
+    {"step": 3, "version": "V15", "action": "set_note_phoneme_properties", "target": "主唱组 音符 42 音素 2 strength", "before": 1.0, "after": 0.93},
+    {"step": 4, "version": "V15", "action": "set_note_phoneme_properties", "target": "主唱组 音符 43 音素 1 strength", "before": 1.0, "after": 0.96},
+    {"step": 8, "version": "V15", "action": "set_automation_points", "target": "主唱组 loudness 40.0s", "before": -3, "after": -1},
+    {"step": 12, "version": "V15B", "action": "set_automation_points", "target": "主唱组 loudness 40.0s", "before": -3, "after": -2}
+  ]
+}

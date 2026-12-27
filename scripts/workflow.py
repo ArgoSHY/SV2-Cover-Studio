@@ -10,7 +10,8 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
-from library import local, transfer
+from library import local, transfer, publish_new
+from svp import inspect_main, sung_text
 
 SOURCE = "01_audio/source.wav"
 VOICE = "02_stems/reference.wav"
@@ -20,6 +21,11 @@ MODEL = "UVR-MDX-NET-Inst_HQ_3.onnx"
 HQ3 = "317554b07fe1ea5279a77f2b1520a41ea4b93432560c4ffd08792c30fddf9adc"
 MDX = "mdx.py/HQ3"
 MIXER = "cover.py/ffmpeg"
+PROJECT_GUIDANCE = (
+    "SV2 主工程必须保留可编辑歌姬音符轨和从零点播放的选定伴奏，参考人声静音。"
+    "加伴奏、实时试听、交付 SVP 都不需要 render 或 mix。禁止用干声回灌替换演唱轨。"
+    "校词后另存调教版用 select-project 切换，旧音频失效。render 仅登记导出独唱，mix 仅生成音频。"
+)
 STEPS = {
     "CONVERTED": ["separate"],
     "STEMS_READY": ["preview stems"],
@@ -121,20 +127,53 @@ class Flow:
         self.state = "CONVERTED"
         self.request = self.review = self.grant = None
         self.score = self.base = self.render = self.mix = self.accepted = None
+        self.main_project = self.project_issue = None
+        self.render_paths = set()
+        self.renders = {}
+        self.mixed_paths = set()
+        self.retired = set()
+        self._archived = {}
+        self.batch_id = meta["id"]
         self.diagnostics = set()
         self.score_revision = None
+        self.project_revision = None
         self.original_hash = meta["original_sha256"]
         self.audio_track = meta.get("audio_track", 0)
         self.official = None
         self.backing = BACKING
         self.samples = {audio_info(job / SOURCE)[1]}
-        for path in sorted(self.folder.glob("*.event.json")):
+        self._replaying = True
+        history = []
+        previous = self.head
+        for seq, path in enumerate(sorted(self.folder.glob("*.event.json")), 1):
             event = read(path)
-            check(path.name == self.filename() and event["previous"] == self.head,
+            check(path.name == f"{seq:08d}.event.json" and event["previous"] == previous,
                   "Broken workflow history")
+            previous = digest(path)
+            history.append((event, previous))
+            if event["kind"] == "retire-renders":
+                for item in self.retirement_items(event["data"], event["previous"]):
+                    check(item["path"] not in self._archived, "Duplicate retirement")
+                    self._archived[item["path"]] = item
+        for event, revision in history:
             self.apply(event["kind"], event["data"])
-            self.head = digest(path)
+            self.head = revision
             self.seq += 1
+        self._replaying = False
+
+    def retirement_items(self, data, previous):
+        """Only a ledger-linked, hash-checked plan can account for a missing old render."""
+        required(data, "reply")
+        plan = read(self.verify(data["plan"], "09_archive", ".json"))
+        check(plan["schema"] == 1 and plan["revision"] == previous and plan["batch"] == self.batch_id
+              and plan["options"]["retired"] is True, "Foreign or stale retirement")
+        items = [item for item in plan["remove"] if item["reason"] == "retired-render"]
+        check(items, "No retired renders")
+        for item in items:
+            path = inside(self.job, item["path"])
+            check(path.is_relative_to(self.job / "05_render") and path.suffix.lower() == ".wav"
+                  and re.fullmatch("[0-9a-f]{64}", item["pcm"]), "Invalid retired render")
+        return items
 
     def filename(self):
         return f"{self.seq+1:08d}.event.json"
@@ -153,11 +192,35 @@ class Flow:
         check(proof == self.proof(proof["path"], folder, suffix), f"Changed evidence: {proof['path']}")
         return self.job / proof["path"]
 
+    def inspect_project(self, proof):
+        path = self.verify(proof, "04_sv2", ".svp")
+        return inspect_main(read(path), path, self.job / self.backing)
+
+    def lyrics_changed(self, proof):
+        if not self.base:
+            return None
+        def text_of(project):
+            return sung_text(read(self.verify(project, "04_sv2", ".svp")))
+        return text_of(proof) != text_of(self.base["project"])
+
     def project(self, proof):
-        data = read(self.verify(proof, "04_sv2", ".svp"))
-        tracks = data["tracks"]
-        groups = data.get("library", []) + [t.get("mainGroup", {}) for t in tracks]
-        check(tracks and any(g.get("notes") for g in groups), "Empty SVP")
+        # Old v2 snapshots may lack backing or contain stale absolute links after
+        # migration. Keep history readable, without certifying them for new output.
+        path = self.verify(proof, "04_sv2", ".svp")
+        data = read(path)
+        try:
+            inspect_main(data, path, self.job / self.backing)
+        except ValueError as exc:
+            if not self._replaying:
+                raise
+            self.main_project = None
+            self.project_issue = dict(path=proof["path"], error=str(exc))
+        else:
+            self.main_project = proof
+            self.project_issue = None
+
+    def invalidate_audio(self):
+        self.render = self.mix = self.accepted = None
 
     def stem_tracks(self):
         return [SOURCE, VOICE, BACKING] + ([OFFICIAL] if self.official else [])
@@ -177,25 +240,42 @@ class Flow:
         elif self.grant:
             actions = [{"separation":"separate", "transcription":"alternative",
                         "mix":"mix", "lyrics":"lyrics", "tuning":"render"}[self.grant["step"]], "cancel"]
+        # A deliberate project switch supersedes pending tuning/mix work, but
+        # cannot bypass score review or initial lyric verification.
+        if self.base and not (self.review or pending):
+            actions.append("select-project")
+        if self.project_issue and not self._replaying:
+            actions = [a for a in actions if a not in {
+                "tune freely", "request tuning", "render", "request mix", "mix", "preview final", "release"
+            }]
+        sv2_allowed = self.state not in ("CONVERTED", "STEMS_READY", "STEMS_REJECTED")
         return dict(job=str(self.job), schema=2, stage=self.state, revision=self.head,
                     waiting=pending or self.review, authorized=self.grant, next=actions,
                     default_separator=MDX,
                     transcription_guidance=(
-                        "L2.1 research mature community tools and compare with GAME. "
-                        "L2.2 GAME is the baseline, L2.3 SOME is a backup. "
-                        "Record --research and --game-comparison before requesting approval. "
+                        "L2.1 Vocal2Midi is the first fallback after native Voice-to-MIDI. "
+                        "Request approval with --tool Vocal2Midi --research <version-and-source>. "
+                        "If unsuitable, compare community options including SOME using --vocal2midi-comparison. "
                         "See docs/agents/PIPELINE.md"
                         if "request transcription" in actions else None),
-                    sv2_allowed=self.state not in ("CONVERTED", "STEMS_READY", "STEMS_REJECTED"),
+                    sv2_allowed=sv2_allowed, main_project=self.main_project,
+                    project_issue=self.project_issue,
+                    project_guidance=PROJECT_GUIDANCE if sv2_allowed else None,
                     audio_track=self.audio_track, official=self.official, backing=self.backing,
-                    score=self.score, score_revision=self.score_revision,
-                    base=self.base, render=self.render, mix=self.mix, accepted=self.accepted)
+                    score=self.score, score_revision=self.score_revision, project_revision=self.project_revision,
+                    base=self.base, render=self.render, mix=self.mix, accepted=self.accepted,
+                    retired_renders=sorted(self.retired))
 
     def append(self, kind, **data):
+        if kind == "select-project" and (self.request or self.review):
+            required(data, "reply")
+            check(data.get("revision") == self.head, "Switch during a pending decision requires current --revision")
         # Require selection evidence on new requests without invalidating old event chains.
         if kind == "request" and data.get("step") == "transcription":
             self.allowed("request transcription")
-            required(data, "research", "game_comparison")
+            required(data, "tool", "research")
+            if data["tool"].casefold() != "vocal2midi":
+                required(data, "vocal2midi_comparison")
         self.apply(kind, data)
         event = dict(previous=self.head, timestamp=datetime.now(timezone.utc).isoformat(),
                      kind=kind, data=data)
@@ -203,15 +283,21 @@ class Flow:
         temp = self.folder / (uuid.uuid4().hex + ".tmp")
         create(temp, event)
         try:
-            os.link(temp, path)  # publish a complete record exclusively
+            publish_new(temp, path)
         finally:
-            temp.unlink()
+            temp.unlink(missing_ok=True)
         self.seq += 1
         self.head = digest(path)
         return self.status()
 
     def allowed(self, action):
-        check(action in self.status()["next"], f"Blocked {action}. Next: {self.status()['next']}")
+        if action == "select-project" and self.base:
+            # Deliberately superseding a pending request requires a user redirect in append().
+            return
+        actions = self.status()["next"]
+        if action not in actions:
+            detail = self.project_issue["error"] if self.project_issue else ""
+            raise ValueError(f"Blocked {action}. {detail} Next: {actions}")
 
     def require_tool(self, step, tool):
         check(self.grant and self.grant["step"] == step and self.grant["tool"] == tool,
@@ -223,6 +309,18 @@ class Flow:
               "Mix parameters differ from the approved request")
 
     def apply(self, kind, d):
+        if kind == "retire-renders":
+            check(self.render and not (self.request or self.review or self.grant)
+                  and (self._replaying or not self.project_issue),
+                  "Retirement requires a current render and no pending action")
+            for item in self.retirement_items(d, self.head):
+                name = item["path"]
+                check(name not in self.retired and name not in self.mixed_paths
+                      and name != self.render["dry"]["path"]
+                      and self.renders.get(name) == (item["sha256"], item["pcm"]),
+                      "Only superseded, unmixed renders may be retired")
+                self.retired.add(name)
+            return
         if kind == "request":
             if d["step"] == "separation":
                 self.allowed("separate")  # replay legacy HQ3 requests only
@@ -247,6 +345,11 @@ class Flow:
             required(d, "reply")
             check(d["revision"] == self.head and d["answer"] in ("approve", "reject"), "Stale decision")
             yes = d["answer"] == "approve"
+            if yes and not self._replaying and self.project_issue and (
+                (self.review and self.review["target"] == "final")
+                or (self.request and self.request["step"] in ("mix", "tuning"))
+            ):
+                raise ValueError(self.project_issue["error"])
             if d.get("use_official"):
                 check(yes and self.review and self.review["target"] == "stems" and self.official,
                       "Official backing requires a reviewed stems comparison and explicit selection")
@@ -321,7 +424,9 @@ class Flow:
             self.diagnostics.add(pcm)
             self.score = d
             self.score_revision = self.head
-            self.base = self.render = self.mix = None
+            self.project_revision = self.head
+            self.base = None
+            self.invalidate_audio()
             self.state = "NATIVE_READY" if kind == "native" else "CANDIDATE_READY"
         elif kind == "lyrics":
             self.project(d["project"])
@@ -335,16 +440,42 @@ class Flow:
                 required(row, "time", "notes", "recognized", "actual", "correction", "readback", "phonemes")
                 check(row["confirmed"] is True, "Unresolved lyrics")
             self.base = d
-            self.render = self.mix = None
+            self.project_revision = self.head
+            self.invalidate_audio()
+            self.state = "BASE_VERIFIED"
+        elif kind == "select-project":
+            check(d["project"] != self.main_project, "Already the selected main project")
+            if not self._replaying:
+                self.inspect_project(d["project"])
+                check(not self.lyrics_changed(d["project"]),
+                      "Lyrics, phonemes or sung parts differ from the checked base. Review and register via lyrics.")
+            self.project(d["project"])
+            self.project_revision = self.head
+            self.invalidate_audio()
+            self.request = self.review = None
             self.state = "BASE_VERIFIED"
         elif kind == "render":
+            if not self._replaying:
+                check(d["project"] == self.main_project,
+                      "Render from main_project. Use select-project first for a new tuned SVP.")
+                check(Path(d["dry"]["path"]) not in self.render_paths,
+                      "Already registered dry WAV. Export from the selected SVP to a new file.")
             self.project(d["project"])
             required(d, "singer", "reopened", "solo", "zero", "lyrics")
-            _, pcm = audio_info(self.verify(d["dry"], "05_render", ".wav"))
+            name = d["dry"]["path"]
+            item = self._archived.get(name) if self._replaying else None
+            if item and not inside(self.job, name).exists():
+                check(name not in self.retired and item["sha256"] == d["dry"]["sha256"],
+                      "Retirement does not match render")
+                pcm = item["pcm"]
+            else:
+                _, pcm = audio_info(self.verify(d["dry"], "05_render", ".wav"))
             check(d["dry"]["sha256"] != self.original_hash and pcm not in self.samples | self.diagnostics,
                   "Source, stem or diagnostic used as lead")
+            self.renders[name] = (d["dry"]["sha256"], pcm)
+            self.render_paths.add(Path(d["dry"]["path"]))
+            self.invalidate_audio()
             self.render = d
-            self.mix = None
             self.state = "RENDERED"
         elif kind == "mix":
             self.check_mix_scope(d["version"], d["label"], d["gain_db"])
@@ -357,6 +488,7 @@ class Flow:
             check(read(record) == {k:v for k,v in d.items() if k != "record"}
                   and d["backing"] == self.proof(self.backing, "02_stems")
                   and d["project"] == self.render["project"], "Inconsistent mix provenance")
+            self.mixed_paths.add(d["lead"]["path"])
             self.mix = d
             self.state = "MIXED"
         else:
@@ -391,7 +523,8 @@ def release(job, work, artwork=None):
             image = flow.file(artwork, "08_artwork")
             check(image.suffix.lower() in {".jpg", ".png", ".jpeg", ".webp"}, "Invalid artwork")
             pairs.append((image, job.parent / master.with_suffix(image.suffix.lower()).name))
-        return dict(files=transfer(pairs), approved=master.relative_to(job).as_posix())
+        return dict(files=transfer(pairs), approved=master.relative_to(job).as_posix(),
+                    main_project=flow.main_project)
 
 
 def guard_experiment(script, args):
@@ -408,6 +541,9 @@ def guard_experiment(script, args):
     if step == "lyrics":
         check(len(args) == 3 and src == job / flow.score["project"]["path"],
               "Expected the current score snapshot")
+        lrc = local(Path(args[1]).absolute())
+        check((lrc.is_relative_to(job.parent / "00_original") or lrc.is_relative_to(job))
+              and lrc.is_file(), "Use lyrics from this song's originals or the current batch")
         dst = local(Path(args[2]).absolute())
         check(dst.parent == job / "04_sv2" and dst.suffix.lower() == ".svp" and not dst.exists(),
               "Save a new SVP in 04_sv2")

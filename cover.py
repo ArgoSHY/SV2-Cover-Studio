@@ -16,9 +16,11 @@ ROOT = Path(__file__).resolve().parent
 WORK = ROOT / "work"
 sys.path.insert(0, str(ROOT / "scripts"))
 import workflow as wf
-from library import AUDIO, VIDEO, intake, local, mix_target, transfer
+from library import (AUDIO, VIDEO, intake, local, mix_target, transfer, publish_new,
+                     new_project, check_first_batch, display_title)
 
 FF = os.getenv("FFMPEG") or shutil.which("ffmpeg")
+MEL_PY = ROOT / ".local/mel/env" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 
 
 def audio(out, *args):
@@ -34,6 +36,8 @@ def doctor():
     model = ROOT / "models" / wf.MODEL
     return dict(python=sys.version.split()[0], ffmpeg=ff, separator=shutil.which("audio-separator"),
                 mdx_runtime=ready, hq3_model=model.is_file() and wf.digest(model) == wf.HQ3,
+                melband_files=MEL_PY.is_file() and all((ROOT / "models/melband-kim" / name).is_file()
+                    for name in ("vocals_mel_band_roformer.ckpt", "vocals_mel_band_roformer.yaml", "download_checks.json")),
                 workflow=2, sv2="requires separate desktop check after stem approval")
 
 
@@ -50,7 +54,9 @@ def prepare(song, track=0):
     parts = original.relative_to(WORK).parts
     wf.check(len(parts) >= 3 and parts[1] == "00_original" and parts[0] != "_runs", "Expected 00_original")
     base = WORK / parts[0]
-    versions = [int(p.name[1:]) for p in base.glob("v*") if p.name[1:].isdigit()]
+    versions = [int(p.name[1:]) for p in base.glob("v*") if p.name[1:].isdigit() and p.is_dir()]
+    if not versions:
+        check_first_batch(base)
     job = base / f"v{max(versions, default=0)+1:03d}"
     job.mkdir()
     source = job / wf.SOURCE
@@ -91,7 +97,7 @@ def ensure_hq3():
         with urllib.request.urlopen(url, timeout=90) as response, part.open("xb") as f:
             shutil.copyfileobj(response, f)
         wf.check(wf.digest(part) == wf.HQ3, "HQ3 download failed SHA-256 verification")
-        os.link(part, model)
+        publish_new(part, model)
 
 
 def ensure_runtime():
@@ -117,6 +123,51 @@ def separate(flow):
     for name in (wf.VOICE, wf.BACKING):
         info[name] = flow.proof(name, "02_stems")
     return flow.append("separate", **info)
+
+
+def compare_mel(flow, a):
+    """Produce a side-by-side trial without changing existing evidence or decisions."""
+    wf.check(flow.state != "CONVERTED", "Run default HQ3 separation first")
+    job = flow.job
+    stem_dir = local(job / "02_stems")
+    output = local(stem_dir / "V01_MelBand_Kim")
+    wf.check(not output.exists(), "Mel-Band trial already exists. See comparison.json")
+    wf.check(a.revision == flow.head and a.reply and a.reply.strip(),
+             "Mel-Band comparison requires the current --revision and explicit user --reply")
+    wf.check(FF and shutil.which(FF), "Set FFMPEG or add ffmpeg to PATH")
+    wf.check(MEL_PY.is_file(), "Missing isolated Mel-Band environment")
+    source = job / wf.SOURCE
+    length = wf.audio_info(source)[0]
+    wf.check(math.isfinite(a.start) and math.isfinite(a.seconds) and
+             0 <= a.start < length and a.seconds > 0, "Choose a valid comparison interval")
+    env = os.environ.copy()
+    env["PATH"] = str(Path(FF).parent) + os.pathsep + env.get("PATH", "")
+    with tempfile.TemporaryDirectory(dir=stem_dir) as temp:
+        folder = Path(temp)
+        result = subprocess.run([MEL_PY, "-I", ROOT / "scripts/separation/melband.py", source, folder],
+                                cwd=folder, env=env, stdout=subprocess.PIPE, check=True)
+        info = json.loads(result.stdout.splitlines()[-1])
+        tracks = [source, job / wf.VOICE, folder / "reference.wav", job / wf.BACKING, folder / "backing.wav"]
+        for path in tracks:
+            wf.check(abs(wf.audio_info(path)[0] - length) < .01, "Trial length differs from original")
+        end = min(a.start + a.seconds, length)
+        args, filters = [], []
+        for i, path in enumerate(tracks):
+            args.extend(["-i", path])
+            filters.append(f"[{i}:a]atrim=start={a.start}:end={end},asetpts=PTS-STARTPTS,"
+                           f"aresample=44100,aformat=channel_layouts=stereo[a{i}]")
+        filters.append("[a0][a1][a2][a3][a4]concat=n=5:v=0:a=1")
+        audio(folder / "compare.wav", *args, "-filter_complex", ";".join(filters))
+        wf.check(abs(wf.audio_info(folder / "compare.wav")[0] - 5*(end-a.start)) < .02,
+                 "Incomplete five-part trial")
+        info.update(start=a.start, end=end, revision=flow.head, reply=a.reply, batch=flow.batch_id,
+                    order=["source", "HQ3 vocals", "Kim vocals", "HQ3 backing", "Kim backing"],
+                    hashes=[wf.digest(path) for path in tracks])
+        wf.create(folder / "comparison.json", info)
+        names = ["compare.wav", "reference.wav", "backing.wav", "comparison.json"]
+        output.mkdir()
+        transfer([(folder / name, output / name) for name in names])
+    return dict(trial=info, players=[str(output / name) for name in names[:3]], stage=flow.state)
 
 
 def preview(flow, a):
@@ -155,7 +206,7 @@ def mix(flow, a):
     lead = flow.verify(flow.render["dry"], "05_render", ".wav")
     backing = job / flow.backing
     local(job / "06_mix")
-    master = mix_target(job, job.parent.name, a.version, a.label)
+    master = mix_target(job, display_title(job.parent.name), a.version, a.label)
     graph = (f"[0:a]volume=-4dB[b];[1:a]volume={a.gain}dB[v];"
              "[b][v]amix=inputs=2:duration=longest:normalize=0,alimiter=limit=0.94:level=false:latency=true")
     audio(master, "-i", backing, "-i", lead, "-filter_complex", graph)
@@ -175,22 +226,37 @@ def dispatch(a):
     action = a.action
     if action == "doctor":
         return doctor()
+    if action == "new":
+        project = new_project(WORK, a.title)
+        return dict(project=str(project), originals=str(project / "00_original"))
     if action == "archive":
-        return dict(originals=intake(ROOT))
+        return dict(originals=intake(ROOT, a.song, title=a.title, project=a.project))
     if action == "prepare":
         return prepare(a.song, a.audio_track)
     job = wf.validate_job(a.job, WORK)
-    if action in ("status", "next", "audit"):
+    if action == "check-project":
+        flow = wf.Flow(job, WORK)
+        wf.check(flow.status()["sv2_allowed"], "Approve the stems before SV2 work")
+        proof = flow.proof(a.project, "04_sv2", ".svp")
+        return dict(candidate=proof, backing=flow.backing, **flow.inspect_project(proof),
+                    lyrics_changed=flow.lyrics_changed(proof))
+    if action in ("resume", "status", "next", "audit"):
         if not local(job / ".workflow").is_dir():
             wf.check(local(job / "job.json").is_file(), "Missing job")
             return dict(job=str(job), stage="LEGACY_OR_UNMANAGED", sv2_allowed=False,
-                        next=["read latest handoff", "prepare new batch"])
-        return wf.Flow(job, WORK).status()
+                        next=["prepare new batch"])
+        flow = wf.Flow(job, WORK)
+        if action == "resume":
+            from handoff import resume
+            return resume(flow)
+        return flow.status()
     if action == "release":
         return wf.release(job, WORK, a.artwork)
     with wf.transaction(job, WORK) as flow:
         if action == "separate":
             return separate(flow)
+        if action == "compare-mel":
+            return compare_mel(flow, a)
         if action == "official":
             return official(flow, a)
         if action == "preview":
@@ -198,12 +264,12 @@ def dispatch(a):
         if action == "mix":
             return mix(flow, a)
         data = {k: v for k, v in vars(a).items() if k not in ("action", "job")}
-        if action in ("native", "alternative", "revise", "lyrics", "render"):
+        if action in ("native", "alternative", "revise", "lyrics", "select-project", "render"):
             flow.allowed(action)
             data["project"] = flow.proof(a.project, "04_sv2", ".svp")
             if action == "lyrics":
                 data["report"] = flow.proof(a.report, "03_analysis", ".json")
-            else:
+            elif action != "select-project":
                 data["dry"] = flow.proof(a.dry, "05_render", ".wav")
             if action == "native":
                 data["method"] = "SV2 Voice-to-MIDI"
@@ -216,26 +282,35 @@ def parser():
     p = argparse.ArgumentParser(description=__doc__)
     commands = p.add_subparsers(dest="action", required=True)
 
-    def command(name, *fields):
-        sub = commands.add_parser(name)
+    def command(name, *fields, description=None):
+        sub = commands.add_parser(name, help=description, description=description)
         sub.add_argument("job", type=Path)
         for field in fields:
-            sub.add_argument("--" + field, required=True)
+            sub.add_argument("--" + field, required=True, help={
+                "project": "04_sv2 editable singer notes + selected backing at zero, reference muted",
+                "dry": "05_render solo WAV exported from zero, never a substitute for the singer track",
+            }.get(field))
         return sub
 
     commands.add_parser("doctor")
-    commands.add_parser("archive")
+    commands.add_parser("new", help="Reserve a numbered song folder").add_argument("--title", required=True)
+    archive = commands.add_parser("archive")
+    archive.add_argument("--song", type=Path, help="One root recording and matching lyrics")
+    target = archive.add_mutually_exclusive_group()
+    target.add_argument("--title", help="Verified song title without media labels")
+    target.add_argument("--project", help="Exact existing project folder name under work/")
     prep = commands.add_parser("prepare")
     prep.add_argument("song", type=Path)
     for sub in (prep, command("official", "file", "origin", "alignment")):
         sub.add_argument("--audio-track", type=int, default=0, help="Zero-based audio stream index")
     for name in ("status", "next", "audit", "separate", "cancel"):
         command(name)
+    command("resume", description="Read current workflow, handoff notes and scoped preferences for one job.")
     r = command("request", "tool", "reason", "scope", "license")
     r.add_argument("step", choices=("transcription", "lyrics", "tuning", "mix"))
     r.add_argument("--level", required=True, choices=("open-source", "custom"))
     r.add_argument("--research", help="Transcription only: candidate versions and sources or offline limits")
-    r.add_argument("--game-comparison", help="Transcription only: compare against GAME and justify the choice")
+    r.add_argument("--vocal2midi-comparison", help="Required for other transcription tools: explain why Vocal2Midi is unsuitable")
     r.add_argument("--version", help="Required for mix")
     r.add_argument("--label", help="Required for mix")
     r.add_argument("--gain", type=float, default=0)
@@ -243,6 +318,11 @@ def parser():
     d.add_argument("answer", choices=("approve", "reject"))
     d.add_argument("--use-official", action="store_true", help="Only when user selects reviewed official backing")
     v = command("preview", "checks", "listened")
+    trial = command("compare-mel")
+    trial.add_argument("--revision", help="Current job revision required for the trial")
+    trial.add_argument("--reply", help="User's explicit approval to compare this whole recording")
+    trial.add_argument("--start", type=float, default=0)
+    trial.add_argument("--seconds", type=float, default=12)
     v.add_argument("target", choices=("stems", "score", "final"))
     v.add_argument("--start", type=float, default=0)
     v.add_argument("--seconds", type=float, default=12)
@@ -250,9 +330,17 @@ def parser():
     command("revise", "project", "dry", "settings")
     command("alternative", "project", "dry", "settings", "method")
     command("lyrics", "project", "report")
-    command("render", "project", "dry", "singer", "reopened", "solo", "zero", "lyrics")
-    command("mix", "version", "label").add_argument("--gain", type=float, default=0)
-    command("release").add_argument("--artwork")
+    command("check-project", "project", description="Inspect an editable SVP without selecting it.")
+    select = command("select-project", "project", description=(
+        "Select a new tuned SVP after lyric review. Retire previous audio and mix approvals."))
+    select.add_argument("--reply", help="User's change of direction while waiting for a decision")
+    select.add_argument("--revision", help="Pending revision superseded by that change of direction")
+    command("render", "project", "dry", "singer", "reopened", "solo", "zero", "lyrics",
+            description="Register a solo export from main_project. Not needed for SVP live playback.")
+    command("mix", "version", "label", description=(
+        "Mix exported audio files only. For SV2 playback add backing to the editable SVP directly."
+    )).add_argument("--gain", type=float, default=0)
+    command("release", description="Copy approved audio and return the editable SVP path.").add_argument("--artwork")
     return p
 
 

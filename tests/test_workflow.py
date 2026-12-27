@@ -22,6 +22,18 @@ def wav(path, value):
         f.writeframes(bytes([value, 0, value, 0]) * 44100)
 
 
+def editable(pitch=60):
+    return dict(library=[], tracks=[
+        dict(mainGroup=dict(uuid="lead", notes=[dict(pitch=pitch, onset=0, duration=1000)]),
+             mainRef=dict(groupID="lead", isInstrumental=False), groups=[]),
+        dict(mainRef=dict(isInstrumental=True, blickOffset=0,
+                          audio=dict(filename="../02_stems/backing.wav")),
+             mixer=dict(mute=False, solo=False), renderEnabled=False),
+        dict(mainRef=dict(isInstrumental=True, audio=dict(filename="../02_stems/reference.wav")),
+             mixer=dict(mute=True)),
+    ])
+
+
 class Fixture(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
@@ -76,7 +88,7 @@ class Fixture(unittest.TestCase):
         self.preview("stems")
         self.decide()
         (self.job / "04_sv2").mkdir()
-        wf.create(self.job / "04_sv2/test.svp", {"tracks":[{"mainGroup":{"notes":[{"pitch":60}]}}]})
+        wf.create(self.job / "04_sv2/test.svp", editable())
         wav(self.job / "05_render/diagnostic.wav", 7)
         self.cli("native", "--project", "04_sv2/test.svp", "--dry", "05_render/diagnostic.wav",
                  "--settings", "fixture")
@@ -97,13 +109,39 @@ class Fixture(unittest.TestCase):
         self.decide()
         self.lyrics()
 
-    def render(self, dry):
-        return self.cli("render", "--project", "04_sv2/test.svp", "--dry", dry, "--singer", "test",
+    def render(self, dry, project="04_sv2/test.svp"):
+        return self.cli("render", "--project", project, "--dry", dry, "--singer", "test",
                         "--reopened", "ok", "--solo", "ok", "--zero", "ok", "--lyrics", "ok")
 
 
 
 class WorkflowTest(Fixture):
+    def test_mel_trial_requires_scoped_user_request_before_inference(self):
+        self.separated()
+        revision = self.flow().head
+        for args in [(), ("--reply", "yes", "--revision", "old"), ("--revision", revision, "--reply", " ")]:
+            with self.assertRaisesRegex(ValueError, "explicit user"):
+                self.cli("compare-mel", *args)
+        self.assertEqual(self.flow().head, revision)
+        self.assertFalse((self.job / "02_stems/V01_MelBand_Kim").exists())
+
+    def test_mel_trial_requires_hq3(self):
+        before = self.flow().head
+        with self.assertRaisesRegex(ValueError, "HQ3"):
+            self.cli("compare-mel")
+        self.assertEqual(self.flow().head, before)
+
+    def test_mel_trial_does_not_replace_stems(self):
+        self.separated()
+        self.preview("stems")
+        before = self.cli("status")
+        self.addCleanup(setattr, cover, "MEL_PY", cover.MEL_PY)
+        cover.MEL_PY = Path(sys.executable)
+        (self.job / "02_stems/V01_MelBand_Kim").mkdir()
+        with self.assertRaisesRegex(ValueError, "already exists"):
+            self.cli("compare-mel")
+        self.assertEqual(self.cli("status"), before)
+
     def test_stage_and_cache_cannot_advance(self):
         wf.create(self.job / ".workflow/state.json", {"stage":"sv2"})
         self.assertFalse(self.cli("next")["sv2_allowed"])
@@ -181,6 +219,22 @@ class WorkflowTest(Fixture):
         with self.assertRaisesRegex(ValueError, "Changed evidence"):
             self.cli("status")
 
+    def test_vocal2midi_first_after_native_rejection(self):
+        self.native()
+        args = ["request", "transcription", "--tool", "Vocal2Midi", "--level", "open-source",
+                "--reason", "fixture", "--license", "fixture", "--scope", "fixture",
+                "--research", "Xiantaidu/Vocal2Midi test version"]
+        with self.assertRaises(ValueError):
+            self.cli(*args)
+        self.preview("score")
+        self.decide("reject")
+        self.assertIn("L2.1 Vocal2Midi", self.cli("next")["transcription_guidance"])
+        self.assertEqual(self.cli(*args)["next"], ["decide"])
+        self.decide()
+        self.flow().require_tool("transcription", "Vocal2Midi")
+        with self.assertRaises(ValueError):
+            self.flow().require_tool("transcription", "GAME")
+
     def test_fallback_only_after_rejection(self):
         self.native()
         with self.assertRaises(ValueError):
@@ -192,11 +246,11 @@ class WorkflowTest(Fixture):
             self.request("transcription", "SOME", "open-source")
         args = ["request", "transcription", "--tool", "candidate-v1", "--level", "open-source",
                 "--reason", "fixture", "--license", "fixture", "--scope", "fixture",
-                "--research", "candidate-v1 and GAME, synthetic sources"]
-        with self.assertRaisesRegex(ValueError, "Missing game_comparison"):
+                "--research", "candidate-v1 and Vocal2Midi, synthetic sources"]
+        with self.assertRaisesRegex(ValueError, "Missing vocal2midi_comparison"):
             self.cli(*args)
-        self.cli(*args, "--game-comparison", "candidate addresses the observed timing issue")
-        self.assertIn("GAME", self.cli("status")["waiting"]["research"])
+        self.cli(*args, "--vocal2midi-comparison", "candidate addresses the observed timing issue")
+        self.assertIn("Vocal2Midi", self.cli("status")["waiting"]["research"])
         self.decide()
         self.assertEqual(self.flow().grant["tool"], "candidate-v1")
         self.assertIn("alternative", self.cli("status")["next"])
@@ -252,6 +306,7 @@ class WorkflowTest(Fixture):
         self.job.mkdir()
         wf.create(self.job / "job.json", {"stage":"sv2"})
         self.assertEqual(self.cli("status")["stage"], "LEGACY_OR_UNMANAGED")
+        self.assertEqual(self.cli("resume")["next"], ["prepare new batch"])
         with self.assertRaises(ValueError):
             handoff.snapshot(self.job, approved="07_final/song.wav")
         with self.assertRaises(ValueError):
@@ -267,7 +322,7 @@ class WorkflowTest(Fixture):
         self.native()
         self.preview("score")
         self.decide("reject")
-        wf.create(self.job / "04_sv2/revision.svp", {"tracks":[{"mainGroup":{"notes":[{"pitch":64}]}}]})
+        wf.create(self.job / "04_sv2/revision.svp", editable(64))
         wav(self.job / "05_render/revision.wav", 16)
         result = self.cli("revise", "--project", "04_sv2/revision.svp", "--dry",
                           "05_render/revision.wav", "--settings", "local correction")
@@ -298,3 +353,23 @@ class WorkflowTest(Fixture):
             self.request("separation", "arbitrary.py")
         with self.assertRaises(ValueError):
             self.flow().require_tool("tuning", "arrange_halo.py")
+
+    def test_lyric_helper_cannot_read_another_song_or_batch(self):
+        self.native()
+        self.preview("score")
+        self.decide()
+        self.request("lyrics", "ja_review.py")
+        self.decide()
+        script = self.work.parent / "scripts/lyrics/ja_review.py"
+        src = self.job / self.flow().score["project"]["path"]
+        out = self.job / "04_sv2/reviewed.svp"
+        for folder in (self.work / "other/00_original", self.job.parent / "v002", self.original.parent):
+            folder.mkdir(parents=True, exist_ok=True)
+            lyrics = folder / "song.lrc"
+            lyrics.write_text("fixture")
+            if folder == self.original.parent:
+                wf.guard_experiment(script, [src, lyrics, out])
+            else:
+                with self.assertRaisesRegex(ValueError, "current batch"):
+                    wf.guard_experiment(script, [src, lyrics, out])
+        self.assertFalse(out.exists())

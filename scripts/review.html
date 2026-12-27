@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; media-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>分段试听</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--ink:#f5f5f2;--dim:#a3b1bb;--faint:#35424b;--accent:#8fe3d0;--canvas:#10161e;--panel:#18212b}
+body{margin:0;background:var(--canvas);color:var(--ink);font:15px/1.65 system-ui,"Microsoft YaHei",sans-serif}
+main{max-width:1160px;margin:0 auto;padding:36px 32px}
+header,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid var(--faint);padding-bottom:22px}
+h1,h2,p{margin:0}h1{font-size:26px;line-height:1.45}h2{font-size:24px;margin:7px 0}
+h1,h2,p,button,small{overflow-wrap:anywhere}
+small,.sub{color:var(--dim);font-size:13px}
+.num,output{font-variant-numeric:tabular-nums;color:var(--accent);font-size:13px}
+.num{letter-spacing:.08em;font-weight:650}
+button,textarea{font:inherit;color:inherit;border:1px solid var(--faint);border-radius:9px;background:#202c37;padding:8px 15px}
+button{cursor:pointer;transition:background .12s}
+button:hover{background:#32414e}
+button[aria-pressed=true]{background:#203f41;border-color:var(--accent);color:var(--accent)}
+:focus-visible{outline:2px solid #ffcb87;outline-offset:3px}
+.primary{color:#092e29;background:var(--accent);border:0;font-weight:700}
+.primary:hover{background:#b6f4e4}
+#export{padding:11px 20px}
+.layout{display:grid;grid-template-columns:256px minmax(0,1fr);gap:30px;margin-top:26px}
+#list{display:grid;gap:6px;margin-top:12px;max-height:71vh;overflow:auto;padding-right:5px}
+#list button{display:grid;grid-template-columns:30px 1fr;text-align:left;align-items:baseline;padding:13px;background:transparent;border-color:transparent}
+#list button:hover{background:var(--panel)}
+#list button[aria-pressed=true]{background:#203336;border-color:#345752}
+#list small{grid-column:2;font-size:12px}
+#listen{color:#ffcf93;margin-top:4px}
+.player{margin:20px 0;padding:22px;background:var(--panel);border-radius:16px}
+.group{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#versions button{padding:8px 14px}
+#versions small{display:block;font-size:11px}
+#versions button[aria-pressed=true] small{color:inherit}
+label{cursor:pointer;white-space:nowrap}
+input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px;vertical-align:-3px;margin:0 6px 0 0}
+#wave{height:108px;position:relative;margin:15px 0 5px}
+canvas,#seek{height:100%;width:100%;position:absolute;inset:0}
+#seek{opacity:0;cursor:pointer;margin:0}
+#wave:focus-within{outline:1px solid var(--accent)}
+#transport{margin:14px 0 18px}
+#play{min-width:90px}
+#gain{display:block;margin-top:8px;min-height:20px}
+#answer{margin:12px 0}
+textarea{width:100%;min-height:82px;resize:vertical;background:var(--panel);padding:12px 14px}
+footer{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;margin-top:15px}
+#notice{color:#ffcf93}
+@media(max-width:780px){
+main{padding:18px 14px}.layout{display:block;margin-top:14px}
+#list{display:flex;overflow-x:auto;margin:6px 0 18px}
+#list button{min-width:205px;padding:8px}
+.player{padding:14px}button{padding:7px 11px}h1,h2{font-size:21px}
+#versions button{padding:6px 9px}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div><div class="num">SV2　/　分段试听</div><h1 id="title"></h1></div>
+<div class="group"><span id="progress" class="sub"></span><button class="primary" id="export">导出反馈 ↓</button></div>
+</header>
+<div class="layout">
+<aside><div class="row"><strong>试听片段</strong><small>按歌曲时间</small></div><nav id="list" aria-label="试听片段"></nav></aside>
+<section>
+<div class="row"><span class="num" id="number"></span><div class="group">
+<button id="dry">纯人声</button><button id="mix">带伴奏</button>
+</div></div>
+<h2 id="section"></h2>
+<p id="change"></p><p id="listen"></p>
+<div class="player">
+<div class="group" id="versions" aria-label="切换音源"></div>
+<div id="wave"><canvas aria-hidden="true"></canvas><input type="range" id="seek" min="0" step=".001" value="0" aria-label="片段内进度"></div>
+<div class="row"><output id="time"></output><small id="target"></small></div>
+<div id="transport" class="row"><div class="group">
+<button id="play" class="primary">▶ 播放</button><button id="restart">↺ 从头听</button>
+</div><label><input id="loop" type="checkbox" checked>循环片段</label></div>
+<div class="row"><label><input id="match" type="checkbox">匹配响度</label><small>比较重音、动态或混音平衡时请保留原音量</small></div>
+<small id="gain"></small>
+<p class="sub" id="notice" role="status"></p>
+</div>
+<div class="row"><strong>这段更喜欢哪个版本？</strong><small id="context"></small></div>
+<div id="answer" class="group"></div>
+<textarea id="note" aria-label="本段意见" placeholder="写下听感，或标出希望保留、再试的地方…"></textarea>
+<footer><span class="sub" id="save"></span><div class="group"><button id="prev">← 上一段</button><button id="next">下一段 →</button></div></footer>
+<p class="sub">选择仅供下一轮参考。离开前请导出反馈文件。空格播放或暂停，左右键切换片段。</p>
+</section>
+</div>
+</main>
+<!-- clips -->
+<script id="review-data" type="application/json">__REVIEW_DATA__</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const data = JSON.parse($("review-data").textContent);
+const rows = data.rows;
+const storageKey = "sv2-review-" + data.record;
+const labels = {same:"都可以",revise:"再调整","":"暂不选"};
+const audio = new Audio();
+audio.loop = true;
+const canvas = document.querySelector("canvas");
+const ctx = canvas.getContext("2d");
+let index = 0, mode = "dry", source = rows[0].versions[0], peaks = [], timer;
+let answers = rows.map(r => ({id:r.id,pick:"",note:"",mode:"dry",matched:false}));
+try {
+  const saved = JSON.parse(localStorage.getItem(storageKey));
+  if (Array.isArray(saved) && saved.length === rows.length &&
+      saved.every((a,i) => a.id === rows[i].id && typeof a.note === "string" &&
+        [...rows[i].versions,...Object.keys(labels)].includes(a.pick))) answers = saved;
+} catch {}
+document.title = data.title + " · 分段试听";
+$("title").textContent = data.title;
+const pad = n => String(n).padStart(2,"0");
+function clock(value) {
+  const tenths = Math.round(value * 10);
+  return pad(Math.floor(tenths/600)) + ":" + pad(Math.floor(tenths/10)%60) + "." + tenths%10;
+}
+const range = r => clock(r.start) + " – " + clock(r.end);
+function button(text, active, action, detail) {
+  const b = document.createElement("button");
+  b.textContent = text;
+  b.setAttribute("aria-pressed",String(active));
+  if (detail) {
+    const subtitle = document.createElement("small");
+    subtitle.textContent = detail;
+    b.append(subtitle);
+  }
+  b.onclick = action;
+  return b;
+}
+const answered = a => a.pick || a.note.trim();
+function progress() {
+  $("progress").textContent = "已反馈 " + answers.filter(answered).length + " / " + rows.length;
+  answers.forEach((a,i) => {
+    const choice = a.pick ? labels[a.pick] || a.pick : answered(a) ? "已备注" : "";
+    $("list").children[i].lastChild.textContent = range(rows[i]) + (choice ? "  ·  " + choice : "");
+  });
+  const a = answers[index];
+  $("context").textContent = answered(a) ? "记录时 · " + (a.mode==="mix"?"带伴奏":"纯人声") +
+    (a.matched?" · 响度匹配":" · 原音量") : "";
+}
+rows.forEach((row,i) => {
+  const b = button(row.title,false,() => select(i)," ");
+  const number = document.createElement("span");
+  number.className = "num";
+  number.textContent = pad(row.id);
+  b.prepend(number);
+  $("list").append(b);
+});
+function save() {
+  const a = answers[index];
+  Object.assign(a,{note:$("note").value, mode, matched:$("match").checked});
+  try {
+    localStorage.setItem(storageKey,JSON.stringify(answers));
+    $("save").textContent = "已暂存在本机浏览器";
+  } catch { $("save").textContent = "浏览器未保存，请及时导出"; }
+  progress();
+}
+function choices() {
+  $("answer").replaceChildren(...[...rows[index].versions,"same","revise",""].map(v =>
+    button(labels[v] || v,answers[index].pick===v,() => {
+      answers[index].pick = v;
+      save();
+      choices();
+    })));
+}
+function select(i) {
+  audio.pause();
+  $("match").checked = false;
+  index = (i + rows.length) % rows.length;
+  const row = rows[index];
+  if (![...row.versions,"原唱"].includes(source)) source = row.versions[0];
+  $("number").textContent = "片段 " + pad(row.id) + "　/　" + range(row);
+  $("section").textContent = row.title;
+  $("change").textContent = row.change;
+  $("listen").textContent = row.listen ? "留意 " + row.listen : "";
+  $("target").textContent = "高亮为修改区间";
+  $("note").value = answers[index].note;
+  Array.from($("list").children).forEach((b,j)=>b.setAttribute("aria-pressed",String(j===index)));
+  const active = $("list").children[index];
+  if (matchMedia("(max-width:780px)").matches) $("list").scrollLeft = active.offsetLeft - $("list").children[0].offsetLeft;
+  else $("list").scrollTop = active.offsetTop - $("list").children[0].offsetTop - 70;
+  choices();
+  progress();
+  switchTo(source,mode,true);
+}
+function adjust() {
+  const files = data.media[index][mode];
+  const levels = Object.values(files).map(v=>v.lufs);
+  const available = levels.every(Number.isFinite);
+  $("match").disabled = !available;
+  if (!available) $("match").checked = false;
+  const db = $("match").checked ? Math.min(...levels)-files[source].lufs : 0;
+  audio.volume = Math.pow(10,db/20);
+  const volume = files[source].lufs;
+  $("gain").textContent = source + (volume===null?"":"　"+volume.toFixed(1)+" LUFS") +
+    (!available ? "　原音量 · 片段过短或过静，无法匹配" : $("match").checked ?
+      "　匹配到 " + Math.min(...levels).toFixed(1) + " LUFS，播放增益 " + db.toFixed(1) + " dB" : "　原音量");
+}
+function switchTo(name,kind,reset=false) {
+  const resume = !reset && !audio.paused && !audio.ended;
+  const pos = reset || audio.ended ? 0 : audio.currentTime;
+  source = name;
+  mode = kind;
+  const row = rows[index];
+  $("notice").textContent = "";
+  $("dry").setAttribute("aria-pressed",String(mode==="dry"));
+  $("mix").hidden = !data.media[index].mix;
+  $("mix").setAttribute("aria-pressed",String(mode==="mix"));
+  $("versions").replaceChildren(...["原唱",...row.versions].map((v,i)=>
+    button(v,v===source,()=>switchTo(v,mode),i===0?(mode==="dry"?"分离参考":"原曲"):i===1?"基准":"候选")));
+  const wav = $(data.media[index][mode][source].clip).textContent;
+  audio.pause();
+  audio.src = "data:audio/wav;base64," + wav;
+  audio.currentTime = pos;
+  $("seek").max = row.previewOut - row.previewIn;
+  adjust();
+  const binary = atob(wav);
+  const frames = (binary.length-44)/4;
+  peaks = new Float32Array(900);
+  for (let i=0;i<frames;i++) {
+    const j = Math.floor(i*peaks.length/frames);
+    for (const k of [44+4*i,46+4*i]) {
+      const sample = binary.charCodeAt(k) | binary.charCodeAt(k+1)<<8;
+      peaks[j] = Math.max(peaks[j],Math.abs((sample<<16)>>16)/32768);
+    }
+  }
+  const scale = Math.max(.01,...peaks);
+  peaks = peaks.map(a=>a/scale);
+  resize();
+  if (resume) play();
+}
+function resize() {
+  canvas.width = canvas.clientWidth*devicePixelRatio;
+  canvas.height = canvas.clientHeight*devicePixelRatio;
+  draw();
+}
+function draw() {
+  const r = rows[index], span = r.previewOut-r.previewIn;
+  const t = Math.min(audio.currentTime,span);
+  $("seek").value = t;
+  $("time").textContent = clock(r.previewIn+t) + " / " + clock(r.previewOut);
+  const w=canvas.width, h=canvas.height, x=t/span*w;
+  ctx.clearRect(0,0,w,h);
+  ctx.fillStyle="#233d43";
+  ctx.fillRect((r.start-r.previewIn)/span*w,0,(r.end-r.start)/span*w,h);
+  const bar = Math.max(2,3*devicePixelRatio);
+  for(let i=0;i<w;i+=bar) {
+    const height=Math.max(2,peaks[Math.floor(i/w*peaks.length)]*h*.94);
+    ctx.fillStyle=i<=x?"#8fe3d0":"#7b98a7";
+    ctx.fillRect(i,(h-height)/2,bar*.74,height);
+  }
+  ctx.fillStyle="#ffcf93";
+  ctx.fillRect(x,0,2*devicePixelRatio,h);
+}
+function play() {
+  audio.play().catch(e=>{
+    if (e.name!=="AbortError") $("notice").textContent = "播放失败，请检查浏览器音频权限后重试。";
+  });
+}
+audio.onplay=()=>{
+  $("play").textContent="Ⅱ 暂停";
+  clearInterval(timer);
+  timer=setInterval(draw,50);
+};
+audio.onpause=()=>{
+  $("play").textContent="▶ 播放";
+  clearInterval(timer);
+  draw();
+};
+audio.onloadedmetadata = audio.onseeked = draw;
+audio.onerror=()=>{$("notice").textContent="无法读取片段，请重新检查本地试听页。";};
+$("dry").onclick=()=>switchTo(source,"dry");
+$("mix").onclick=()=>switchTo(source,"mix");
+$("loop").onchange=()=>{audio.loop=$("loop").checked;};
+$("play").onclick=()=>audio.paused?play():audio.pause();
+$("restart").onclick=()=>{audio.currentTime=0;play();};
+$("seek").oninput=()=>{audio.currentTime=Number($("seek").value);draw();};
+$("match").onchange=adjust;
+$("note").oninput=save;
+$("prev").onclick=()=>select(index-1);
+$("next").onclick=()=>select(index+1);
+window.addEventListener("resize",resize);
+window.addEventListener("keydown",e=>{
+  if (e.target.matches("textarea,input,button") || e.ctrlKey || e.altKey || e.metaKey) return;
+  if (e.code==="Space") { e.preventDefault(); $("play").click(); }
+  if (e.code==="ArrowLeft") select(index-1);
+  if (e.code==="ArrowRight") select(index+1);
+});
+$("export").onclick=()=>{
+  const result = {schema:1,key:data.key,record:data.record,answers};
+  const url = URL.createObjectURL(new Blob([JSON.stringify(result,null,2)],{type:"application/json"}));
+  const a = document.createElement("a");
+  a.href=url;
+  a.download="feedback-"+data.key+".json";
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),30000);
+  $("save").textContent="请检查下载文件，交给 Agent 继续核对";
+};
+select(0);
+</script>
+</body>
+</html>

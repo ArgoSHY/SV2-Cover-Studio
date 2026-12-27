@@ -36,12 +36,16 @@ def run(root):
                     "-map", "2:a", "-c:v", "ffv1", "-c:a", "pcm_s16le", song], check=True)
     original_hash = wf.digest(song)
     song.with_suffix(".lrc").write_text("[00:00]test")
-    cli("archive")
-    song = work / "試 曲/00_original/試 曲.mkv"
+    archived = cli("archive", "--song", song)
+    song = work / "0001_試 曲/00_original/試 曲.mkv"
+    assert Path(archived["originals"][0]) == song
     assert wf.digest(song) == original_hash and song.with_suffix(".lrc").exists()
     result = cli("prepare", song, "--audio-track", "1")
     assert result["audio_track"] == 1 and result["stage"] == "CONVERTED"
     job = Path(result["job"])
+    summary = cli("resume", job)
+    assert summary["next"] == ["separate"] and summary["job"] == "work/0001_試 曲/v001"
+    assert Path(cli("new", "--title", "another")["project"]).name == "0002_another"
     tone(song.parent / "off.wav", 880)
     official = ["--file", "off.wav", "--origin", "fixture", "--alignment", "0"]
     cli("official", job, *official, blocked=True)
@@ -77,7 +81,15 @@ def run(root):
     assert approved["sv2_allowed"] and approved["backing"] == wf.OFFICIAL
     project = "04_sv2/test.svp"
     (job / "04_sv2").mkdir()
-    wf.create(job / project, {"tracks":[{"mainGroup":{"notes":[{"pitch":60}]}}]})
+    score = {"tracks":[
+        {"mainGroup":{"notes":[{"pitch":60, "onset":0, "duration":1000}]}},
+        {"mainRef":{"isInstrumental": True, "audio":{"filename":"../02_stems/backing.wav"}}}
+    ]}
+    wf.create(job / "04_sv2/wrong.svp", score)
+    cli("check-project", job, "--project", "04_sv2/wrong.svp", blocked=True)
+    score["tracks"][1]["mainRef"]["audio"]["filename"] = str(job / wf.OFFICIAL)
+    wf.create(job / project, score)
+    assert cli("check-project", job, "--project", project)["backing_track"] == 2
     tone(job / "05_render/diagnostic.wav", 550, 1)
     cli("native", job, "--project", project, "--dry", "05_render/diagnostic.wav", "--settings", "test")
     yes(preview("score"))
@@ -97,9 +109,11 @@ def run(root):
     cli("release", job, blocked=True)
     final = preview("final")
     assert final["mix"]["backing"]["path"] == wf.OFFICIAL
+    assert Path(final["mix"]["files"][0]["path"]).name.startswith("試 曲_V06B_")
     assert not (job / "07_final").exists()
     yes(final)
     result = cli("release", job)
+    assert result["main_project"]["path"] == project
     assert result == cli("release", job)
     assert len(result["files"]) == 6
     assert all(Path(p).stat().st_size > 1000 and "V06B_テスト" in p for p in result["files"])
@@ -107,10 +121,80 @@ def run(root):
     snapshot = subprocess.check_output([sys.executable, "-B", root / "scripts/handoff.py", job,
                                         "--approved", result["approved"]])
     saved = wf.read(Path(json.loads(snapshot)["handoff"]))
+    assert "files" not in saved and cli("resume", job)["decisions_current"]
     assert saved["decisions"]["approved"] == result["approved"]
+    assert saved["decisions"]["project"] == project
     assert saved["stage"] == "FINAL_APPROVED"
+    retrospective = [sys.executable, "-B", root / "scripts/retrospective.py"]
+    checks = [sys.executable, "-B", root / "scripts/cleanup.py", job]
+    prior_status = cli("next", job)
+    sign = json.loads(subprocess.check_output([*retrospective, "sign", job, "experience", "-",
+                                               "--action", "test", "--source", "measured",
+                                               "--observation", "uncertain", "--version", "V06B"]))
+    subprocess.check_output([*retrospective, "decide", job, Path(sign["file"]).stem, "defer", "--reply", "test"])
+    report = json.loads(subprocess.check_output([*retrospective, "report", job]))
+    assert len(report["release_copies"]) == 6 and all(c["matches"] for c in report["release_copies"])
+    assert report["signs"][0]["status"] == "defer"
+    scratch = job / "03_analysis/preview_spare.wav"
+    tone(scratch, 320)
+    assert json.loads(subprocess.check_output([*checks, "--scan"]))["candidates"] == 1
+    proposed = json.loads(subprocess.check_output([*checks, "--plan"]))
+    response = json.loads(subprocess.check_output([*checks, "--apply", proposed["plan"],
+                                                   "--confirm", proposed["sha256"], "--reply", "fixture"]))
+    assert not scratch.exists() and response["files"] == 1 and cli("audit", job) == prior_status
+    assert all(Path(p).exists() for p in result["files"])
     (job / result["approved"]).write_bytes(b"conflicting copy")
+    report = json.loads(subprocess.check_output([*retrospective, "report", job]))
+    assert not report["release_copies"][0]["matches"] and report["release_copies"][1]["matches"]
+    assert json.loads(subprocess.check_output([*checks, "--scan"]))["blockers"]
     cli("release", job, blocked=True)
+    shutil.copyfile(job / final["mix"]["files"][0]["path"], job / result["approved"])
+    # The user can keep editing after acceptance. Old releases stay on disk only.
+    tuned = "04_sv2/tuned.svp"
+    score["tracks"][0]["mainGroup"]["notes"][0]["pitch"] = 61
+    wf.create(job / tuned, score)
+    # Segment numbers, audio modes and feedback remain independent of the workflow ledger.
+    tone(job / "05_render/demo_V07_试验.wav", 720)
+    tone(job / "06_mix/demo_V07_试验.wav", 770)
+    plan = "03_analysis/compare.json"
+    wf.create(job / plan, dict(baseline="V06B", candidates=["V07"], versions={
+        "V06B": dict(project=project, dry="05_render/lead.wav"), "V07": dict(project=tuned)},
+        sections=[dict(title="test </script>", change="gain", start=.2, end=.7,
+                       previewIn=.1, previewOut=.9, steps=[8])],
+        steps=[dict(step=8, version="V07", action="private technical log")]))
+    status = cli("status", job)
+    cmd = [sys.executable, "-B", root / "scripts/review.py", job, "--plan", plan, "--scan"]
+    report = json.loads(subprocess.check_output(cmd))
+    assert report["modes"] == ["dry", "mix"] and report["steps"] == 1
+    assert report["scan"]["dry"]["V07"]["compared_seconds"] == 1
+    assert report["local_flags"]["dry"]["V07"] == 0
+    page = Path(report["page"]).read_text(encoding="utf8")
+    assert "test </script>" not in page and "private technical log" not in page
+    content = page.split('<script id="review-data" type="application/json">')[1].split("</script>")[0]
+    payload = json.loads(content)
+    assert payload["rows"][0]["id"] == 1 and "steps" not in payload["rows"][0]
+    for mode in report["modes"]:
+        clips = payload["media"][0][mode]
+        assert set(clips) == {"原唱", "V06B", "V07"}
+        assert all(f'id="{c["clip"]}" type="audio/wav">UklGR' in page and c["lufs"] is not None
+                   for c in clips.values())
+    assert subprocess.run(cmd, capture_output=True).returncode != 0
+    feedback = "03_analysis/replies.json"
+    wf.create(job / feedback, dict(schema=1, key=payload["key"], record=payload["record"],
+                                 answers=[dict(id=1, pick="V07", note="test", matched=True, mode="mix")]))
+    handoff = [sys.executable, "-B", root / "scripts/handoff.py", job]
+    subprocess.check_output([*handoff, "--feedback", feedback])
+    view = json.loads(subprocess.check_output([*handoff, "--show-guidance"]))
+    assert view["round"]["feedback"][0]["answers"][0]["pick"] == "V07"
+    assert cli("status", job) == status
+    selected = cli("select-project", job, "--project", tuned)
+    assert selected["stage"] == "BASE_VERIFIED" and selected["main_project"]["path"] == tuned
+    assert all(selected[k] is None for k in ("render", "mix", "accepted"))
+    cli("release", job, blocked=True)
+    new_snapshot = subprocess.check_output([sys.executable, "-B", root / "scripts/handoff.py", job])
+    assert wf.read(Path(json.loads(new_snapshot)["handoff"]))["decisions"] == {"project": tuned}
+    assert wf.digest(job / result["approved"]) == final["waiting"]["master"]["sha256"]
+    assert (job / final["mix"]["files"][0]["path"]).is_file()
 
 
 if __name__ == "__main__":

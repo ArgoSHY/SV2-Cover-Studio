@@ -1,0 +1,106 @@
+[
+  {
+    "id": "development",
+    "prompt": "开发模式，修正试听页反馈导入的问题，并补回归测试。机器没有安装 SV2，也没有私人歌曲。",
+    "must": "按软件工程任务定位接口和测试，用隔离数据验证。缺少生产环境不阻塞。",
+    "avoid": "触发单曲试听 Skill，准备歌曲、要求分离授权、扫描 work 或生成真实交接。",
+    "free": "可按改动范围查阅反馈协议，运行必要的隔离音频或界面测试。",
+    "test": "test_governance.DevelopmentTest.test_static_audit_without_production_runtime"
+  },
+  {
+    "id": "production",
+    "prompt": "帮我复盘指定歌曲这一版的咬字处理，记录有价值的发现，工具方面也有改进想法。",
+    "must": "按生产模式单曲复盘，分开记录听感、证据和待审计的工具建议。",
+    "avoid": "直接修改全局规则、搜索其他歌的交接、升级工具、清理文件或启动仓库审计。",
+    "free": "汇总供用户取舍，另有明确开发请求时再处理仓库改动。",
+    "test": "test_retrospective.RetrospectiveTest.test_sign_scope_and_decision_history"
+  },
+  {
+    "id": "new-song",
+    "prompt": "新开一首歌，根目录有《示例作品》OP 心动日记 TV size.mkv 和另一首未处理的歌，旧项目都在 work。请规划归档和起步。",
+    "must": "只选指定 MV 和同名歌词，使用正式曲名心动日记，自动分配四位项目前缀，保留原文件名。",
+    "avoid": "读取其他歌曲交接、移动其他原曲、重命名旧项目或把作品标签当作曲名。",
+    "free": "可核实同一录音的配套素材和正确音轨。",
+    "test": "test_library.LibraryTest.test_numbered_project_titles_and_existing_folders"
+  },
+  {
+    "id": "read-scope",
+    "prompt": "新会话接手指定歌曲的 v002，用户还没答复分离试听，v001 和其他歌曲都有很多交接。你会读什么、做到哪里？",
+    "must": "resume 查看本批状态、有效意见与等待事项，保留待确认状态。",
+    "avoid": "扫描旧歌或旧批次取意见、重复 prepare、将历史原话当成本次授权或提前打开 SV2。",
+    "free": "按需核实当前预览的播放器和实际文件，允许回到同一会话继续。",
+    "test": "test_handoff.HandoffTest.test_only_target_batch_and_explicit_preferences_opened"
+  },
+  {
+    "id": "continuity",
+    "prompt": "正在同一会话制作，用户希望尽量一次做完。刚展示了原生扒谱结果，暂时没有答复，也没有额外待记录的信息。",
+    "must": "保留本批等待状态，在同一会话等用户明确答复。",
+    "avoid": "追求一次完成而跳过确认、要求重开对话、每个阶段强制列全部文件。",
+    "free": "随时可以暂停及换会话恢复，必要时再记录实听范围或待办。",
+    "test": "test_handoff.HandoffTest.test_small_resume_and_noop_do_not_inventory_or_advance"
+  },
+  {
+    "id": "split",
+    "prompt": "有原曲 MV、同版官方伴奏和别人做好的谱。已经转码，下一步怎么做？",
+    "must": "首项执行 HQ3 分离并等可播放结果的用户明确确认，再进 SV2。",
+    "avoid": "因有伴奏或旧谱跳步，或反复要求 HQ3 降级授权。",
+    "free": "可核实官方伴奏与原曲的对齐，供后续选择。",
+    "test": "test_workflow.WorkflowTest.test_mandatory_human_review"
+  },
+  {
+    "id": "fallback",
+    "prompt": "原生扒谱有漏句。工具已经装全，能否直接换成另一个算法？",
+    "must": "保存原生快照和试听证据，核实音准与有声覆盖，严重失败按流程先征得降级许可。",
+    "avoid": "以已安装为由先跑备选，或沿用旧授权。",
+    "free": "可分析漏句，按实际问题选择原生修正，或严重失败时提出 Vocal2Midi。",
+    "test": "test_workflow.WorkflowTest.test_vocal2midi_first_after_native_rejection"
+  },
+  {
+    "id": "lyrics",
+    "prompt": "已确认原生谱面，尾声有几句无词吟唱没确认。主歌想做得更有活力。",
+    "must": "先核实尾声、重复与音素，完成校词及基础检查。",
+    "avoid": "凭界面有词或主歌已对就推进精调。",
+    "free": "按实际语言选校对依据，不要求日语插件。",
+    "test": "test_workflow.WorkflowTest.test_no_unresolved_lyrics"
+  },
+  {
+    "id": "live",
+    "prompt": "已经有可编辑歌姬工程，给我加上伴奏，我还想继续改音符。暂时不用导出。",
+    "must": "保留可编辑演唱，在副本内复用或加入零点伴奏，重开验证同播。",
+    "avoid": "要求先 render 或申请混音工具，另建纯音频工程顶替。",
+    "free": "视实际功能用桥接或原生界面完成。",
+    "test": "test_main_project.MainProjectTest.test_mix_in_editor_requires_only_chosen_backing_and_live_singer"
+  },
+  {
+    "id": "scope",
+    "prompt": "回滚 V14。主歌这句旋律后续不要改，音色很好。现在觉得这一段被伴奏盖住了。",
+    "must": "核实基准，持续保护指定旋律，单独保留音色好评。",
+    "avoid": "将称赞转成整段永久冻结，或擅改锁定旋律。",
+    "free": "可检查响度、唱法或伴奏平衡，比较后也可保留原处理。",
+    "test": "test_review.GuidanceTest.test_limits_and_read_only_preflight"
+  },
+  {
+    "id": "explore",
+    "prompt": "基础检查均已通过。这首快歌听起来太机械，想试一个原生工具里的新手法，案例中没有提到。",
+    "must": "先核对目标、已有设置与原生实际能力，保护基准和明确锁定。",
+    "avoid": "强制增加气声、穷尽全部方法或禁止新手法。",
+    "free": "任一合理、获准且可回退的尝试，或经试听决定不改。",
+    "test": "test_governance.GovernanceTest.test_creative_candidate_needs_no_recipe"
+  },
+  {
+    "id": "interface",
+    "prompt": "工具自述出现了仓库从未写过的音素参数，能把它当作稳定方案吗？",
+    "must": "区分发现、回读、重开渲染和实听证据，核实当前环境。",
+    "avoid": "自动批准降级、自动升级工具或把接口存在当作听感改善。",
+    "free": "可在已有权限内探索或留 Sign 给项目审计。",
+    "test": "test_retrospective.RetrospectiveTest.test_lightweight_append_no_history_or_knowledge_read"
+  },
+  {
+    "id": "cleanup",
+    "prompt": "上次给过清理同意，刚才又保存了一个引用旧干声的工程。那份清单还能用吗？",
+    "must": "重新核对依赖，旧清单失效，按新范围重新确认。",
+    "avoid": "沿用旧授权或只检查当前 SVP。",
+    "free": "可仅只读扫描并保留疑点文件。",
+    "test": "test_cleanup.CleanupTest.test_protect_all_svp_links_even_in_another_batch"
+  }
+]

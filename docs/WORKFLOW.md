@@ -36,7 +36,7 @@ Save a native Voice-to-MIDI snapshot first. This experiment assumes 120 BPM, one
 
 ```sh
 python -m pip install --target .local/ja -r requirements/requirements-ja.txt
-python scripts/lyrics/ja_review.py work/demo/v001/04_sv2/native.svp work/demo/00_original/song.lrc work/demo/v001/04_sv2/reviewed.svp
+python scripts/lyrics/ja_review.py work/0001_demo/v001/04_sv2/native.svp work/0001_demo/00_original/song.lrc work/0001_demo/v001/04_sv2/reviewed.svp
 ```
 
 查看 `03_analysis/ja_review.json`。音符数相同仍可能读错。可在 `03_analysis/ja.json` 指定规则。<br>
