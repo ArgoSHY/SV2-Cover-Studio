@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from urllib.parse import unquote
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import workflow as wf
@@ -61,8 +62,9 @@ def run(root):
 
     def preview(target):
         result = cli("preview", job, target, "--checks", "fixture", "--listened", "test")
-        for player in result["waiting"]["players"]:
+        for player, markup in zip(result["waiting"]["players"], result["player_markdown"], strict=True):
             assert (job / player).is_file()
+            assert markup.startswith("![") and unquote(markup.split("](")[1][:-1]) == (job / player).as_posix()
         return result
 
     # Never invoke a model or open SV2. Simulate completed adapter output in this temp root only.
@@ -166,6 +168,8 @@ def run(root):
     cmd = [sys.executable, "-B", root / "scripts/review.py", job, "--plan", plan, "--scan"]
     report = json.loads(subprocess.check_output(cmd))
     assert report["modes"] == ["dry", "mix"] and report["steps"] == 1
+    assert len(report["player_markdown"]) == 4
+    assert all(line.startswith("![") and line.endswith(".wav)") for line in report["player_markdown"])
     assert report["scan"]["dry"]["V07"]["compared_seconds"] == 1
     assert report["local_flags"]["dry"]["V07"] == 0
     page = Path(report["page"]).read_text(encoding="utf8")
@@ -195,6 +199,25 @@ def run(root):
     assert wf.read(Path(json.loads(new_snapshot)["handoff"]))["decisions"] == {"project": tuned}
     assert wf.digest(job / result["approved"]) == final["waiting"]["master"]["sha256"]
     assert (job / final["mix"]["files"][0]["path"]).is_file()
+
+    # The selected V07 already has a native mix. Do not run a mixer or require a registered solo.
+    master = "06_mix/demo_V07_试验.wav"
+    native_hash = wf.digest(job / master)
+    native = cli("native-mix", job, "--project", tuned, "--master", master, "--reopened", "fixture",
+                 "--tracks", "singer + official", "--zero", "full length")
+    assert native["stage"] == "MIXED" and native["render"] is None
+    assert native["mix"]["backing"]["path"] == wf.OFFICIAL
+    pending = preview("final")
+    subprocess.check_output([*handoff, "--delivered", "project", "mix", "--verified", "fixture"])
+    view = cli("resume", job)
+    assert view["delivery"]["status"] == "recorded" and view["audio"]["approval"] == "pending"
+    assert view["delivery"]["files"]["mix"] == master and view["revision"] == pending["revision"]
+    cli("release", job, blocked=True)
+    yes(pending)
+    live = cli("release", job)
+    assert len(live["files"]) == 2 and all(wf.digest(Path(p)) == native_hash for p in live["files"])
+    assert cli("resume", job)["audio"] == dict(method="SV2", approval="approved", archive="verified")
+    assert wf.digest(job / result["approved"]) == final["waiting"]["master"]["sha256"]
 
 
 if __name__ == "__main__":

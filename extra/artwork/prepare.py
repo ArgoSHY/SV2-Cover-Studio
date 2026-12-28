@@ -21,7 +21,7 @@ def local_candidates(group):
     if not re.fullmatch(r"[\w-]+", group) or Path(group).is_reserved():
         raise ValueError("Expected one artwork set name, e.g. HALO")
     repo = WORK.parent
-    base = local(repo / "extra/artwork/references" / group)
+    base = local(repo / "extra/references" / group)
     if not base.exists():
         return []
     images = []

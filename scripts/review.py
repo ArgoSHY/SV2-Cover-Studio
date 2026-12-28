@@ -18,17 +18,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import workflow as wf
-from library import display_title
+from library import audio_player, display_title, version
 
 WORK = Path(__file__).resolve().parents[1] / "work"
 TEMPLATE = Path(__file__).with_name("review.html")
 VERSION = re.compile(r"V[0-9]{2,}[A-Z]?")
 REFERENCE = "原唱"
-
-
-def version(path):
-    found = re.search(r"(?:^|[_ -])(V[0-9]{2,}[A-Z]?)(?=[_. -]|$)", Path(path).name)
-    return found[1] if found else None
 
 
 def exports(flow, plan):
@@ -268,8 +263,12 @@ def build(flow, plan_path, scan=False):
             wf.publish_new(folder / name, output / name)
     counts = {mode: {v: len(report["listen_only"]) for v, report in entries.items()}
               for mode, entries in record.get("local_levels", {}).items()}
+    labels = {"dry": "纯人声", "mix": "带伴奏"}
+    players = [audio_player(flow.job / files[mode]["path"], f"{v} {labels[mode]}")
+               for mode in modes for v, files in versions.items()]
     return dict(page=str(output / "index.html"), record=str(output / "record.json"), local_flags=counts,
-                sections=len(rows), steps=len(record["steps"]), modes=modes, scan=record["scan"])
+                sections=len(rows), steps=len(record["steps"]), modes=modes, scan=record["scan"],
+                player_markdown=players)
 
 
 def read_feedback(flow, name):

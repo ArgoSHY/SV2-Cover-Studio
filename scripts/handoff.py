@@ -10,6 +10,7 @@ from pathlib import Path
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import workflow as wf
+import delivery
 WORK = Path(__file__).resolve().parents[1] / "work"
 SONG = ".sv2-song.json"
 
@@ -159,6 +160,10 @@ def resume(flow):
         if flow.mix:
             result["mix"] = flow.mix["files"][0]["path"]
     prior = latest(flow.job)
+    result["audio"] = delivery.audio_status(flow)
+    result["delivery"] = delivery.receipt(flow, prior.get("delivery"))
+    if extras := delivery.extras(flow, prior):
+        result["extras"] = extras
     effective = guidance(flow, prior)
     if prior:
         result["decisions_current"] = decisions_current(flow, prior)
@@ -169,6 +174,8 @@ def resume(flow):
                 notes.pop("next", None)
             if notes:
                 result["notes"] = notes
+                if result["delivery"]["status"] == "unrecorded" and notes.get("verified"):
+                    result["delivery"]["check"] = "notes.verified"
     if effective["global_preferences"]:
         result["global_preferences"] = effective["global_preferences"]
     if any(effective["song"].values()):
@@ -196,9 +203,22 @@ def feedback_issues(flow, page):
 
 
 def snapshot(job, **updates):
-    root = wf.validate_job(job, WORK)
-    flow = wf.Flow(root, WORK)
+    # Do not let a project switch or cleanup race a delivery check.
+    with wf.transaction(job.absolute(), WORK) as flow:
+        return _snapshot(flow, updates)
+
+
+def _snapshot(flow, updates):
+    root = flow.job
     prior = latest(root)
+    delivered = updates.pop("delivered", None)
+    package = updates.pop("package", None)
+    companion = updates.pop("companion", None)
+    retrospective = updates.pop("retrospective", None)
+    wf.check(delivered or not (package or companion), "Declare --delivered items for this handoff")
+    receipt = prior.get("delivery")
+    if delivered:
+        receipt = delivery.record(flow, receipt, delivered, package, companion, updates.get("verified"))
     options = {key: updates.pop(key) for key in (
         "inherit_song_from", "direction", "praise", "lock", "unlock", "temporary", "candidate", "feedback", "end_round"
     ) if key in updates}
@@ -247,6 +267,19 @@ def snapshot(job, **updates):
     if flow.project_issue:
         status["project_issue"] = flow.project_issue
     data = dict(stage=flow.state, workflow=status, decisions=state, guidance=notes)
+    if receipt:
+        data["delivery"] = receipt
+    if state.get("artwork"):
+        if updates.get("artwork"):
+            data["artwork_proof"] = delivery.artwork(flow, state["artwork"])
+        elif prior.get("artwork_proof"):
+            data["artwork_proof"] = prior["artwork_proof"]
+    if retrospective is not None:
+        wf.check(retrospective.strip() and retrospective.strip() != "-", "Summarize the completed retrospective")
+        data["retrospective"] = dict(batch=flow.batch_id, project=project, project_revision=flow.project_revision,
+                                     summary=retrospective)
+    elif prior.get("retrospective"):
+        data["retrospective"] = prior["retrospective"]
     song_path = wf.local(root.parent / SONG)
     if (any(notes["song"].values()) or notes["lock_events"]) and (
             not song_path.exists() or wf.read(song_path)["opinions"] != notes["song"]):
@@ -271,6 +304,11 @@ if __name__ == "__main__":
     parser.add_argument("--candidate", action="append", help="Editable candidate SVP relative to job")
     parser.add_argument("--feedback", action="append", help="Exported review JSON in 03_analysis, repeat for pages")
     parser.add_argument("--end-round", action="store_true", help="Retire this round's temporary decisions")
+    parser.add_argument("--delivered", choices=("project", "dry", "mix"), nargs="+",
+                        help="Items actually handed over locally. Supply new --verified checks. Never approves audio.")
+    parser.add_argument("--package", help="Optional 06_mix ZIP containing the declared items")
+    parser.add_argument("--companion", action="append", help="Same-stem MP3/FLAC delivered alongside the mix")
+    parser.add_argument("--retrospective", help="Brief outcome of a completed retrospective, independent of approval")
     for key in ("temporary", "praise"):
         parser.add_argument("--" + key, nargs=3, action="append", metavar=("TARGET", "SCOPE", "QUOTE"))
     parser.add_argument("--lock", nargs=4, action="append", metavar=("ID", "TARGET", "SCOPE", "QUOTE"))

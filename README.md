@@ -47,6 +47,8 @@ python cover.py prepare "work/0001_曲名/00_original/song.mkv"
 python cover.py separate "work/0001_曲名/v001"
 ```
 
-按[分离试听流程](docs/agents/PIPELINE.md#1-分离与第一次用户试听)展示同一片段的原曲、人声和伴奏。原生扒谱后再次请用户试听确认，校词后自由调教。交付可编辑歌姬与伴奏同播的 SVP，音频按需导出。
+按[分离试听流程](docs/agents/PIPELINE.md#1-分离与第一次用户试听)展示同一片段的原曲、人声和伴奏。原生扒谱后再次请用户试听确认，校词后自由调教。交付可编辑歌姬与伴奏同播的 SVP，音频按需导出。原生成品用 `native-mix` 登记。用 `resume` 分别查看[本地交付](docs/agents/HANDOFF.md#本地交付)、验收和归档。
+
+可选的[黑胶歌词视频](extra/player/README.md)用本地音频、封面和单语或双语 LRC 离线生成 MP4，背景图和遮罩可调。
 
 原创代码采用 [MIT](LICENSE)。社区独立开发，与 Dreamtonics 无官方隶属关系。

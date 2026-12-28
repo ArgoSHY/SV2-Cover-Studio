@@ -35,6 +35,26 @@ class CleanupTest(Fixture):
     def apply(self, result):
         return cleanup.apply_plan(self.job, result["plan"], result["sha256"], "synthetic decision")
 
+    def test_historical_delivery_protects_solo_and_only_completed_cleanup_is_shown(self):
+        self.versions()
+        handoff.snapshot(self.job, delivered=["dry"], verified="delivered V02")
+        project = "04_sv2/song_V03_take.svp"
+        wf.create(self.job / project, editable(66))
+        self.cli("select-project", "--project", project)
+        wav(self.job / "05_render/song_V03_take.wav", 29)
+        self.render("05_render/song_V03_take.wav", project)
+        handoff.snapshot(self.job, delivered=["project"], verified="delivered V03")
+        plan = self.plan(retired=True)
+        remove = {item["path"] for item in wf.read(self.job / plan["plan"])["remove"]}
+        self.assertIn(self.old, remove)
+        self.assertNotIn(self.active, remove)
+        self.assertNotIn("cleanup", self.cli("resume").get("extras", {}))
+        result = self.apply(plan)
+        view = self.cli("resume")
+        self.assertEqual(view["extras"]["cleanup"], dict(status="completed", receipt=result["receipt"]))
+        self.assertEqual(view["delivery"]["version"], "V03")
+        self.assertTrue((self.job / self.active).is_file())
+
     def test_safe_cleanup_and_idempotent_protection(self):
         self.versions()
         extra = "05_render/song_V01_take_和声.wav"

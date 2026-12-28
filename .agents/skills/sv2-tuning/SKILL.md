@@ -7,4 +7,4 @@ description: 生产模式。针对具体歌曲按听感调整发音、气息、�
 
 读[听感诊断](../../../docs/agents/TUNING.md)与[原生能力及证据](../../../docs/agents/SV2_CAPABILITIES.md)。根据歌曲、原唱、声库和已有设置明确想保留的气质。先听问题，在可回退副本中自由探索。按需查 [MCP](../../../docs/agents/MCP.md)、[英文](../../../docs/agents/ENGLISH.md)或[换气](../../../docs/agents/BREATHING.md)。
 
-回读实际改动，对照前后句并[全曲复查](../../../docs/agents/MIXING.md#全曲复查)。记录实听范围与回退依据。采用候选按[第 5 节](../../../docs/agents/PIPELINE.md#5-可编辑工程交付)，改词回第 3 节。
+回读实际改动，对照前后句并[全曲复查](../../../docs/agents/MIXING.md#全曲复查)。给用户比较版本时，在回复中内嵌同段试听，标明版本和顺序。记录实听范围与回退依据。采用候选按[第 5 节](../../../docs/agents/PIPELINE.md#5-可编辑工程交付)，改词回第 3 节。

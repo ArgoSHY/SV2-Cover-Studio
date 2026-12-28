@@ -10,6 +10,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import workflow as wf
 import handoff
+from delivery import release_copies, receipt, audio_status
 
 WORK = Path(__file__).resolve().parents[1] / "work"
 NOTES = "03_analysis/signs"
@@ -105,19 +106,6 @@ def decide(job, id, outcome, *, reply, note=None):
     return store(job, NOTES, "decision", decision)
 
 
-def release_copies(job, accepted):
-    """A recorded acceptance alone does not prove that both local copies survived."""
-    copies = []
-    for proof in (accepted or {}).get("files", []):
-        name = Path(proof["path"]).name
-        for variant, folder in (("final", job / "07_final"), ("song", job.parent)):
-            path = wf.local(folder / name)
-            actual = wf.digest(path) if path.is_file() else None
-            copies.append(dict(location=variant, name=name, present=actual is not None,
-                               matches=actual == proof["sha256"], expected=proof["sha256"], sha256=actual))
-    return copies
-
-
 def report(job, save=False):
     job, batch = identity(job)
     flow = wf.Flow(job, WORK)
@@ -150,8 +138,10 @@ def report(job, save=False):
                         {k: r[k] for k in ("id", "title", "start", "end")} for r in rows])
                 pages[key] = dict(handoff=path.name, current=active is not None,
                                   issues=issues, feedback=feedback)
+    copies = release_copies(job, flow.accepted)
     result = dict(schema=1, batch=batch, stage=flow.state, revision=flow.head, main_project=flow.main_project,
-                  approvals=flow.accepted, release_copies=release_copies(job, flow.accepted),
+                  delivery=receipt(flow, prior.get("delivery")), audio=audio_status(flow, copies),
+                  approvals=flow.accepted, release_copies=copies,
                   retired_renders=sorted(flow.retired), project_issue=flow.project_issue, history=projects,
                   song=guidance["song"], feedback=list(pages.values()), signs=list(notes.values()),
                   decisions=prior.get("decisions", {}), decisions_current=handoff.decisions_current(flow, prior))

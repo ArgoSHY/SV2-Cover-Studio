@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parent
 WORK = ROOT / "work"
 sys.path.insert(0, str(ROOT / "scripts"))
 import workflow as wf
-from library import (AUDIO, VIDEO, intake, local, mix_target, transfer, publish_new,
+from library import (AUDIO, VIDEO, audio_player, intake, local, mix_target, transfer, publish_new,
                      new_project, check_first_batch, display_title)
 
 FF = os.getenv("FFMPEG") or shutil.which("ffmpeg")
@@ -223,6 +223,30 @@ def mix(flow, a):
 
 
 def dispatch(a):
+    # Resolve links on this machine, including after resume. Never change review evidence.
+    result = _dispatch(a)
+    waiting = result.get("waiting") or {}
+    if waiting.get("players"):
+        labels = {
+            "stems": ("同段分离对比", "完整人声", "完整伴奏", "官方伴奏"),
+            "score": ("参考人声与扒谱对比", "完整诊断干声"),
+            "final": ("完整成品",),
+        }[waiting["target"]]
+        players = waiting["players"]
+    elif a.action == "compare-mel":
+        labels = ("HQ3 与 MelBand 对比", "MelBand 完整人声", "MelBand 完整伴奏")
+        players = result["players"]
+    elif a.action == "render":
+        labels, players = ("歌姬独唱",), [result["render"]["dry"]["path"]]
+    elif a.action == "release":
+        labels, players = ("已验收成品",), [result["approved"]]
+    else:
+        return result
+    result["player_markdown"] = [audio_player(a.job / path, labels[i]) for i, path in enumerate(players)]
+    return result
+
+
+def _dispatch(a):
     action = a.action
     if action == "doctor":
         return doctor()
@@ -263,6 +287,13 @@ def dispatch(a):
             return preview(flow, a)
         if action == "mix":
             return mix(flow, a)
+        if action == "native-mix":
+            flow.allowed(action)
+            return flow.append(action, method="SV2", project=flow.proof(a.project, "04_sv2", ".svp"),
+                               backing=flow.proof(flow.backing, "02_stems"),
+                               lead=flow.render["dry"] if flow.render else None,
+                               files=[flow.proof(a.master, "06_mix", ".wav")],
+                               reopened=a.reopened, tracks=a.tracks, zero=a.zero)
         data = {k: v for k, v in vars(a).items() if k not in ("action", "job")}
         if action in ("native", "alternative", "revise", "lyrics", "select-project", "render"):
             flow.allowed(action)
@@ -337,6 +368,9 @@ def parser():
     select.add_argument("--revision", help="Pending revision superseded by that change of direction")
     command("render", "project", "dry", "singer", "reopened", "solo", "zero", "lyrics",
             description="Register a solo export from main_project. Not needed for SVP live playback.")
+    command("native-mix", "project", "master", "reopened", "tracks", "zero",
+            description="Register an existing full SV2 live PCM WAV in 06_mix. Verify audible tracks, "
+                        "muted reference and sync from zero. No solo, remix or approval implied.")
     command("mix", "version", "label", description=(
         "Mix exported audio files only. For SV2 playback add backing to the editable SVP directly."
     )).add_argument("--gain", type=float, default=0)

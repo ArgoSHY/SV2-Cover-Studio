@@ -12,6 +12,8 @@ Local workflow for Synthesizer V Studio 2 Pro. We recommend **Codex**. Choose a 
 
 Run commands from the repository root with Python 3.10+. Windows x64 is the primary test platform. The repository scripts require no Codex API key.
 
+The optional [vinyl lyric video renderer](extra/player/README.md) turns local audio, cover art and single-language or bilingual LRC into an MP4 offline. You can supply a separate background and customize its tint and opacity.
+
 ## Development Mode
 
 For code, tools, documentation, workflow design and [repository audits](docs/agents/AUDIT.md), inspect relevant sources and tests. Private jobs, production skills, editor access and music tools are unnecessary by default. Run only the checks appropriate to the change. Audio I/O tests use synthetic fixtures and require FFmpeg with libmp3lame.
@@ -45,7 +47,7 @@ Local music videos are valid prepare inputs. Use --audio-track 1 for the second 
 2. Import both tracks from zero into a new project. Save the native Voice-to-MIDI snapshot and diagnostic solo. Existing scores are optional references only after this step. Present a playable comparison and wait for a second user decision. For persistent severe failures, request Vocal2Midi first with --tool Vocal2Midi and --research covering its source and version. If unsuitable, evaluate community options including SOME and record --vocal2midi-comparison. Public research is allowed before approval. Installation, model downloads and trials require explicit approval.
 3. Review every lyric line against the recording, including phonemes, repeats and the ending. Verify pitch and timing. Any language is supported by manual review. Japanese tools are optional. Preserve the base, then tune freely.
 4. Keep one current editable SVP with live singer notes and the selected backing playing together from zero. Mute the reference. Never replace the singer with a bounced WAV. Reopen and verify the project. Use `check-project` for inspection and `select-project` for a new tuned revision after lyric review. Switching retires earlier audio and approvals. SVP delivery and live playback require neither `render` nor `mix`.
-5. For audio delivery, register the solo export from zero with `render`. Restore live playback after solo export. Obtain scoped authorization before using the repository audio mixer, review the mix and wait for final approval. Only `release` copies accepted audio to 07_final and the local song folder. Deliver the editable `main_project` separately from 04_sv2.
+5. Register an existing full SV2 mix with `native-mix`. Use `render` only for a solo export or before an explicitly authorized external mix. Restore live playback after solo export. Present the full master and wait for approval before `release` copies it to `07_final/` and the local song folder. Record the [items handed over](docs/agents/HANDOFF.md#本地交付) separately. Use `resume` to check delivery, approval, archived copies and optional work.
 
 Use native SV2 capabilities first where applicable, then mature open-source tools, then custom implementations. Check the UI if MCP lacks a capability. Obtain explicit user approval before every downgrade, including trials. Never infer approval from silence. See [state and recovery](docs/agents/STATE.md) and [editor setup](docs/WORKFLOW.md). Unmanaged batches stay read-only. The CLI cannot authenticate human statements or police direct editor access.
 

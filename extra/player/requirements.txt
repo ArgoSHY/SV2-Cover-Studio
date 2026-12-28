@@ -1,0 +1,3 @@
+# Optional CPU-only renderer. The SV2 and separation environments are independent.
+numpy>=1.26,<3
+Pillow>=10,<14

@@ -63,7 +63,7 @@ $py = "$d/full/Scripts/python.exe"
 
 Qwen 还需要 [llama.cpp b9453](https://github.com/ggml-org/llama.cpp/releases/tag/b9453) 的 `llama-b9453-bin-win-vulkan-x64.zip`。将除 `ggml-vulkan.dll` 外的 DLL 放到源码下的 `inference/qwen3asr_dml/bin/`。Python 绑定依赖该版本结构布局。本机即使指定 CPU，也会自动发现该 Vulkan 插件并报 `ErrorExtensionNotPresent`。因此 Qwen 解码使用 CPU，保留 GAME 自己的 Vulkan DLL。CLI 入口传入绝对模型路径，避免加载 DLL 时切换工作目录影响查找。
 
-TiFA 模型文件适用 CC BY-NC-SA 4.0，上游说明此限制针对模型文件本身。其他权重许可分别核对，代码许可不能代替权重许可。不要将权重提交或擅自再分发。
+GAME 1.0 与 TiFA 1.0 的上游模型文件均标注 CC BY-NC-SA 4.0。TiFA 上游明确区分模型文件与经其处理的数据。kashi-g2p 的词典与权重适用不同许可。下载、转换或商用前查[许可与致谢](../THIRD_PARTY.md)和实际发行包声明，不提交或擅自再分发权重。
 
 在单独的导出环境中使用[作者的 TIFA 导出器](https://github.com/Xiantaidu/TIFA/tree/32a0a13aebce580844ad1dc281ea11ef1be94f14)。安装其导出依赖，从该源码根目录运行以下命令，变量使用绝对路径。检查点、config.yaml 和 vocabulary.json 同目录。
 

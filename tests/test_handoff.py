@@ -4,7 +4,8 @@ import os
 import shutil
 from contextlib import contextmanager, ExitStack
 from pathlib import Path
-from test_workflow import Fixture, handoff, wf, wav
+from urllib.parse import unquote
+from test_workflow import Fixture, cover, handoff, wf, wav
 import retrospective
 
 
@@ -19,6 +20,25 @@ def replace(obj, key, value):
 
 
 class HandoffTest(Fixture):
+    def test_inline_players_follow_the_current_batch_on_resume(self):
+        self.assertNotIn("player_markdown", self.cli("resume"))
+        self.separated()
+        self.preview("stems")
+        before = self.cli("resume")
+        self.assertEqual(len(before["player_markdown"]), 3)
+        self.assertNotIn("player_markdown", self.flow().review)
+        moved = self.work.parent / "新版 (A) #1" / "work"
+        shutil.copytree(self.work, moved)
+        self.job = moved / self.job.relative_to(self.work)
+        self.work = cover.WORK = handoff.WORK = moved
+        view = self.cli("resume")
+        self.assertEqual(before["revision"], view["revision"])
+        self.assertEqual(before["waiting"], view["waiting"])
+        for name, markup in zip(view["waiting"]["players"], view["player_markdown"], strict=True):
+            self.assertRegex(markup, r"^!\[[^]]+\]\([^() #]+\)$")
+            self.assertEqual(unquote(markup.split("](")[1][:-1]), (self.job / name).as_posix())
+        self.assertNotIn("player_markdown", self.decide())
+
     def test_handoff_and_transfer(self):
         self.native()
         old = handoff.snapshot(self.job, project="04_sv2/test.svp", pending="check")

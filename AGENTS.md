@@ -28,4 +28,4 @@
 | 指定封面制作 | [sv2-artwork](.agents/skills/sv2-artwork/SKILL.md) | [封面](extra/artwork/README.md)，仅生成或修改时可按需读对应人物素材 |
 | 指定单曲复盘、清理 | [sv2-retrospective](.agents/skills/sv2-retrospective/SKILL.md) | [复盘](docs/agents/RETROSPECTIVE.md) |
 
-歌曲制作遵守[共同规则](docs/agents/PIPELINE.md#共同规则)。首项直接 HQ3 分离，试听确认后才进 SV2。原生扒谱另行试听确认，校词后自由调教。主工程始终保留可编辑歌姬轨和零点伴奏。降级须事先明示授权。只有用户明确要求持续保护才锁定指定内容与范围。
+歌曲制作遵守[共同规则](docs/agents/PIPELINE.md#共同规则)。**给用户试听时，在回复中内嵌可直接播放的音频。** 首项直接 HQ3 分离，试听确认后才进 SV2。原生扒谱另行试听确认，校词后自由调教。主工程始终保留可编辑歌姬轨和零点伴奏。降级须事先明示授权。只有用户明确要求持续保护才锁定指定内容与范围。

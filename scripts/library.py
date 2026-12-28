@@ -2,6 +2,7 @@
 from filecmp import cmp
 import os
 from pathlib import Path
+from urllib.parse import quote
 
 import shutil
 import re
@@ -11,6 +12,11 @@ AUDIO = {".mp3", ".wav", ".flac", ".m4a", ".ogg", ".opus", ".aac", ".wma", ".aif
 VIDEO = {".mp4", ".mkv", ".webm", ".mov", ".m4v", ".avi", ".flv", ".mpg", ".mpeg", ".m2ts"}
 LYRICS = {".lrc", ".txt", ".srt", ".vtt"}
 IMAGES = {".png", ".jpg", ".jpeg", ".webp"}
+
+
+def audio_player(path, label):
+    """Build reply Markdown from a verified local path. Keep it out of portable records."""
+    return f"![{label}]({quote(path.absolute().as_posix(), safe='/:')})"
 
 
 def local(path):
@@ -57,6 +63,12 @@ NUMBERED = re.compile(r"([0-9]{4})_(.+)")
 def display_title(folder):
     match = NUMBERED.fullmatch(folder)
     return match[2] if match else folder
+
+
+def version(path):
+    """Use an explicit take ID in the filename, never a batch name or mtime."""
+    found = re.search(r"(?:^|[_ -])(V[0-9]{2,}[A-Z]?)(?=[_. -]|$)", Path(path).name)
+    return found[1] if found else None
 
 
 def clean_title(value):

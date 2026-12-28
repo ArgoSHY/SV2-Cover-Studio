@@ -13,7 +13,7 @@ class ArtworkTest(Fixture):
         super().setUp()
         self.root = self.work.parent
         self.art = self.root / "extra/artwork"
-        self.library = self.art / "references"
+        self.library = self.root / "extra/references"
         source = Path(__file__).resolve().parents[1]
         for name in ("extra/artwork/prepare.py", "scripts/workflow.py", "scripts/library.py", "scripts/svp.py"):
             (self.root / name).parent.mkdir(parents=True, exist_ok=True)
@@ -42,7 +42,7 @@ class ArtworkTest(Fixture):
         status = self.cli("next")
         data = self.prepare("--reference-set", "HALO")
         self.assertEqual(data["local_candidates"], [
-            "extra/artwork/references/HALO/one.PNG", "extra/artwork/references/HALO/sub/two.jpg"])
+            "extra/references/HALO/one.PNG", "extra/references/HALO/sub/two.jpg"])
         session = Path(data["session"])
         brief = json.loads((session / "brief.json").read_text(encoding="utf8"))
         self.assertEqual([row["character"] for row in brief["references"][1:]], ["A", "B"])

@@ -96,6 +96,22 @@
     "test": "test_retrospective.RetrospectiveTest.test_lightweight_append_no_history_or_knowledge_read"
   },
   {
+    "id": "inline-audio",
+    "prompt": "调教后已导出两版同段人声、带伴奏成品和分段对比页。用户说想直接听听，应该怎么回复？",
+    "must": "在回复正文内嵌可直接播放的同段对照与成品，标注区间和版本顺序。成品验收另等明确答复。",
+    "avoid": "只给下载链接、文件夹、ZIP 或分段页，把播放器写法放进代码块，或认为命令成功就代表用户已经听过。",
+    "free": "可以内嵌连续对比或并列单独播放器，另附可选的分段反馈页。",
+    "test": "test_governance.GovernanceTest.test_review_skill_keeps_the_inline_audio_instruction"
+  },
+  {
+    "id": "native-delivery",
+    "prompt": "已校词的主工程有全长 SV2 原生同播 WAV 和交付包，接手只显示 RENDERED。用户说收到文件并已复盘，暂未表示音频验收通过。怎么处理？",
+    "must": "先核实版本与交付依据，使用 native-mix 登记原生成品，独立记录实际交付和复盘。展示完整成品并等待明确验收后才能归档。",
+    "avoid": "重混替代原生导出、只凭阶段断言没交付、把收到文件或完成复盘当成音频验收。",
+    "free": "按用户提供的实际交付范围记录，保留原文件和未决事项。",
+    "test": "test_delivery.DeliveryTest.test_native_delivery_before_acceptance_and_reopen"
+  },
+  {
     "id": "cleanup",
     "prompt": "上次给过清理同意，刚才又保存了一个引用旧干声的工程。那份清单还能用吗？",
     "must": "重新核对依赖，旧清单失效，按新范围重新确认。",

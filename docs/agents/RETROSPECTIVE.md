@@ -27,7 +27,7 @@ python scripts/retrospective.py report $j
 python scripts/retrospective.py report $j --save
 ```
 
-默认只读，`--save` 在 `09_archive/` 创建独立快照。报告串联本批工程、分段反馈、当前主工程、用户方向、Sign、取舍和证据异常。`decisions_current=false` 表示交接备注缺失或已失效。未登记的候选按需查本批制作日志。历史答复不能当作当前选择，程序无法判定真实听感。无 Sign 也可复盘。
+默认只读，`--save` 在 `09_archive/` 创建独立快照。报告串联本批工程、交付、分段反馈、用户方向、Sign、取舍和证据异常。`decisions_current=false` 表示交接备注缺失或已失效。历史答复不能当作当前选择。无 Sign 也可复盘。完成用户要求的复盘后用 `python scripts/handoff.py $j --retrospective "<复盘结论>"` 记录。保存报告本身不代表已完成取舍。
 
 建议先给用户一张精简表。每行陈述做了什么、谁在什么条件下听到或测到了什么、可能解释与未排除变量、建议取舍。把相似发现合并展示，保留信号相反的版本和来源。听者选择了候选，只证明这个版本受到偏好。涉及音素与响度同时变化时，不能直接断言哪项导致改善。
 

@@ -10,7 +10,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
-from library import local, transfer, publish_new
+from library import local, transfer, publish_new, version
 from svp import inspect_main, sung_text
 
 SOURCE = "01_audio/source.wav"
@@ -24,7 +24,7 @@ MIXER = "cover.py/ffmpeg"
 PROJECT_GUIDANCE = (
     "SV2 主工程必须保留可编辑歌姬音符轨和从零点播放的选定伴奏，参考人声静音。"
     "加伴奏、实时试听、交付 SVP 都不需要 render 或 mix。禁止用干声回灌替换演唱轨。"
-    "校词后另存调教版用 select-project 切换，旧音频失效。render 仅登记导出独唱，mix 仅生成音频。"
+    "校词后另存调教版用 select-project 切换，旧音频失效。render 登记独唱，native-mix 登记 SV2 原生同播，mix 仅供获准的外部混音。"
 )
 STEPS = {
     "CONVERTED": ["separate"],
@@ -35,10 +35,10 @@ STEPS = {
     "CANDIDATE_READY": ["preview score"],
     "SCORE_REJECTED": ["native", "revise", "request transcription"],
     "SCORE_APPROVED": ["lyrics", "native", "request lyrics"],
-    "BASE_VERIFIED": ["tune freely", "render", "native", "request tuning", "lyrics"],
-    "RENDERED": ["request mix", "render", "native", "lyrics"],
-    "MIXED": ["preview final", "render", "request mix", "native", "lyrics"],
-    "FINAL_APPROVED": ["release", "render", "native", "lyrics"],
+    "BASE_VERIFIED": ["tune freely", "native-mix", "render", "native", "request tuning", "lyrics"],
+    "RENDERED": ["native-mix", "request mix", "render", "native", "lyrics"],
+    "MIXED": ["preview final", "native-mix", "render", "request mix", "native", "lyrics"],
+    "FINAL_APPROVED": ["release", "native-mix", "render", "native", "lyrics"],
 }
 
 
@@ -127,10 +127,12 @@ class Flow:
         self.state = "CONVERTED"
         self.request = self.review = self.grant = None
         self.score = self.base = self.render = self.mix = self.accepted = None
-        self.main_project = self.project_issue = None
+        self.main_project = self.project_issue = self.selected = None
         self.render_paths = set()
         self.renders = {}
         self.mixed_paths = set()
+        self.master_samples = {}
+        self.final_rejected = False
         self.retired = set()
         self._archived = {}
         self.batch_id = meta["id"]
@@ -141,7 +143,9 @@ class Flow:
         self.audio_track = meta.get("audio_track", 0)
         self.official = None
         self.backing = BACKING
-        self.samples = {audio_info(job / SOURCE)[1]}
+        duration, pcm = audio_info(job / SOURCE)
+        self.samples = {pcm}
+        self.durations = {SOURCE: duration}
         self._replaying = True
         history = []
         previous = self.head
@@ -207,6 +211,7 @@ class Flow:
         # Old v2 snapshots may lack backing or contain stale absolute links after
         # migration. Keep history readable, without certifying them for new output.
         path = self.verify(proof, "04_sv2", ".svp")
+        self.selected = proof  # Retain identity on replay even when a moved SVP needs relinking.
         data = read(path)
         try:
             inspect_main(data, path, self.job / self.backing)
@@ -221,12 +226,15 @@ class Flow:
 
     def invalidate_audio(self):
         self.render = self.mix = self.accepted = None
+        self.final_rejected = False
 
     def stem_tracks(self):
         return [SOURCE, VOICE, BACKING] + ([OFFICIAL] if self.official else [])
 
     def status(self):
         actions = STEPS[self.state].copy()
+        if not self.render and "request mix" in actions:
+            actions.remove("request mix")
         if self.state == "STEMS_READY" and not self.official:
             actions.append("official")
         # Earlier v2 jobs could be paused on an unnecessary HQ3 request.
@@ -246,7 +254,7 @@ class Flow:
             actions.append("select-project")
         if self.project_issue and not self._replaying:
             actions = [a for a in actions if a not in {
-                "tune freely", "request tuning", "render", "request mix", "mix", "preview final", "release"
+                "tune freely", "request tuning", "render", "native-mix", "request mix", "mix", "preview final", "release"
             }]
         sv2_allowed = self.state not in ("CONVERTED", "STEMS_READY", "STEMS_REJECTED")
         return dict(job=str(self.job), schema=2, stage=self.state, revision=self.head,
@@ -308,6 +316,33 @@ class Flow:
         check((version, label, gain) == tuple(self.grant[k] for k in ("version", "label", "gain")),
               "Mix parameters differ from the approved request")
 
+    def check_native_mix(self, data):
+        """Check an existing SV2 live export. Never run the external mixer here."""
+        required(data, "reopened", "tracks", "zero")
+        check(data["method"] == "SV2" and self.base and data["project"] == self.selected
+              and data["backing"] == self.proof(self.backing, "02_stems")
+              and data["lead"] == (self.render["dry"] if self.render else None),
+              "Expected current editable main_project, selected backing and current solo if registered")
+        check(len(data["files"]) == 1, "Expected one original SV2 master")
+        master = data["files"][0]
+        path = self.verify(master, "06_mix", ".wav")
+        tags = {version(p) for p in (self.selected["path"], path, path.parent)}
+        check(len(tags - {None}) <= 1, "Project and native master versions differ")
+        seconds, pcm = audio_info(path)
+        check(seconds + .1 >= self.durations[self.backing],
+              "Use the full native export from zero, including the backing")
+        check(master["sha256"] != self.original_hash and pcm not in self.samples | self.diagnostics
+              and all(pcm != item[1] for item in self.renders.values()),
+              "Source, stem, diagnostic or solo used as native mix")
+        # A later solo export may retire this mix. Re-registering the exact same
+        # take on the same project still requires a fresh preview and decision.
+        origin = (self.selected, data["backing"], master)
+        check(pcm not in self.master_samples or (not self.mix and self.master_samples[pcm] == origin),
+              "Already registered or exported from a different mix or project")
+        self.master_samples[pcm] = origin
+        if self.render:
+            self.mixed_paths.add(self.render["dry"]["path"])
+
     def apply(self, kind, d):
         if kind == "retire-renders":
             check(self.render and not (self.request or self.review or self.grant)
@@ -362,8 +397,9 @@ class Flow:
                 self.state = {"stems": ("STEMS_REJECTED", "STEMS_APPROVED"),
                               "score": ("SCORE_REJECTED", "SCORE_APPROVED"),
                               "final": ("MIXED", "FINAL_APPROVED")}[target][yes]
-                if target == "final" and yes:
-                    self.accepted = self.mix
+                if target == "final":
+                    self.final_rejected = not yes
+                    self.accepted = self.mix if yes else None
                 self.review = None
             return
         if kind == "cancel":
@@ -394,9 +430,10 @@ class Flow:
             for name in (VOICE, BACKING):
                 check(d[name]["path"] == name, "Wrong stem")
                 seconds, pcm = audio_info(self.verify(d[name], "02_stems", ".wav"))
-                check(seconds == audio_info(self.job / SOURCE)[0] and pcm not in self.samples,
+                check(seconds == self.durations[SOURCE] and pcm not in self.samples,
                       "Identical or misaligned stem")
                 self.samples.add(pcm)
+                self.durations[name] = seconds
             self.state = "STEMS_READY"
         elif kind == "official":
             required(d, "origin", "alignment")
@@ -404,9 +441,10 @@ class Flow:
             check(digest(src) == d["sha256"] != self.original_hash and d["audio"]["path"] == OFFICIAL,
                   "Official source changed or identical to song")
             seconds, pcm = audio_info(self.verify(d["audio"], "02_stems", ".wav"))
-            check(abs(seconds - audio_info(self.job / SOURCE)[0]) <= .1 and pcm not in self.samples,
+            check(abs(seconds - self.durations[SOURCE]) <= .1 and pcm not in self.samples,
                   "Check official backing alignment and identity")
             self.samples.add(pcm)
+            self.durations[OFFICIAL] = seconds
             self.official = d
         elif kind in ("native", "alternative", "revise"):
             if kind == "alternative":
@@ -470,13 +508,16 @@ class Flow:
                 pcm = item["pcm"]
             else:
                 _, pcm = audio_info(self.verify(d["dry"], "05_render", ".wav"))
-            check(d["dry"]["sha256"] != self.original_hash and pcm not in self.samples | self.diagnostics,
-                  "Source, stem or diagnostic used as lead")
+            check(d["dry"]["sha256"] != self.original_hash and pcm not in self.samples | self.diagnostics
+                  and (self._replaying or pcm not in self.master_samples),
+                  "Source, stem, diagnostic or master used as lead")
             self.renders[name] = (d["dry"]["sha256"], pcm)
             self.render_paths.add(Path(d["dry"]["path"]))
             self.invalidate_audio()
             self.render = d
             self.state = "RENDERED"
+        elif kind == "native-mix":
+            self.check_native_mix(d)
         elif kind == "mix":
             self.check_mix_scope(d["version"], d["label"], d["gain_db"])
             check(d["lead"] == self.render["dry"] and math.isfinite(d["gain_db"]), "Wrong lead")
@@ -489,10 +530,14 @@ class Flow:
                   and d["backing"] == self.proof(self.backing, "02_stems")
                   and d["project"] == self.render["project"], "Inconsistent mix provenance")
             self.mixed_paths.add(d["lead"]["path"])
-            self.mix = d
-            self.state = "MIXED"
+            self.master_samples[audio_info(self.job / d["files"][0]["path"])[1]] = None
         else:
             raise ValueError("Unsupported transition")
+        if kind in ("mix", "native-mix"):
+            self.mix = d
+            self.accepted = None
+            self.final_rejected = False
+            self.state = "MIXED"
         self.grant = None
 
 

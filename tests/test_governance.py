@@ -24,7 +24,7 @@ class DevelopmentTest(unittest.TestCase):
                         dest.parent.mkdir(exist_ok=True, parents=True)
                         shutil.copyfile(file, dest)
             for name in ("README.md", "README.en.md", "AGENTS.md", "LICENSE", "scripts/project_audit.py",
-                         "extra/artwork/README.md"):
+                         "extra/artwork/README.md", "extra/player/README.md"):
                 (root / name).parent.mkdir(exist_ok=True, parents=True)
                 shutil.copyfile(source / name, root / name)
             result = subprocess.run([sys.executable, "-B", "scripts/project_audit.py"],
@@ -36,6 +36,16 @@ class DevelopmentTest(unittest.TestCase):
 
 
 class GovernanceTest(Fixture):
+    def test_review_skill_keeps_the_inline_audio_instruction(self):
+        root = project_audit.ROOT
+        skill = (root / ".agents/skills/sv2-review/SKILL.md").read_text(encoding="utf8")
+        rules = (root / "docs/agents/PIPELINE.md").read_text(encoding="utf8")
+        common = rules.split("## 共同规则", 1)[1].split("\n## ", 1)[0]
+        for text in (skill, common):
+            self.assertIn("内嵌", text)
+            self.assertIn("player_markdown", text)
+        self.assertIn("![", common)
+
     def test_document_routes_and_blind_prompts(self):
         result = project_audit.check()
         self.assertEqual(result["errors"], [])

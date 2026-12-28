@@ -14,8 +14,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import workflow as wf
 from handoff import feedback_issues, latest
-from retrospective import release_copies
-from review import version
+from delivery import release_copies
+from library import version
 
 WORK = Path(__file__).resolve().parents[1] / "work"
 TEMP_NAME = re.compile(r"听校|试听|导出核对|同播核对|对比|(?:^|[_ -])(preview|compare|audition)(?:[_ .-]|$)", re.I)
@@ -91,6 +91,7 @@ def protected(flow, keep):
         data = wf.read(path)
         # A snapshot's inventory lists every file, not just selections.
         collect(data.get("decisions", {}))
+        collect(data.get("delivery", {}))
         collect(data.get("guidance", {}))
         for page in data.get("guidance", {}).get("round", {}).get("feedback", []):
             wf.check(not feedback_issues(flow, page), "Missing or changed historical feedback: " + path.name)
